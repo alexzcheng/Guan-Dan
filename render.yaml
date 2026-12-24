@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: guandan
+    runtime: python
+    plan: free
+    buildCommand: python -m unittest discover tests
+    startCommand: python server.py
+    healthCheckPath: /healthz
+    # Tables live in memory, so this must stay at one instance.
+    numInstances: 1
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
