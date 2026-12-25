@@ -241,6 +241,9 @@ class Room:
     def do_flush(self, token, msg):
         return {"moves": self.game.flushes(self._my_seat(token)) if self.game else []}
 
+    def do_arrange(self, token, msg):
+        return {"moves": self.game.arrange(self._my_seat(token)) if self.game else []}
+
     def do_auto(self, token, msg):
         self.seats[self._my_seat(token)]["auto"] = bool(msg.get("on"))
         self.arm()

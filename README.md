@@ -6,7 +6,8 @@ three or four people.
 
 The table is inspired by the DaGuanDan mini program: your hand is stacked in
 columns by rank, you swipe to select, and phones held upright show the table
-sideways. The interface is in English and Chinese.
+sideways. **Auto group** sorts your hand into the best straight flushes, bombs,
+straights and full houses. The interface is in English and Chinese.
 
 ## Run it
 
@@ -54,4 +55,4 @@ until you come back. Reopen the same link in the same browser to get your seat.
 | `game.py` | Dealing, tribute, tricks, levels |
 | `room.py` | Seats, timers, and what each player is allowed to see |
 | `server.py` | Web server |
-| `static/` | The page itself |
+| `static/` | The page itself; `art.js` draws the suits, jokers and avatars |

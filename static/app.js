@@ -9,13 +9,13 @@ const store = {
 /* ------------------------------------------------------------------ text */
 const TEXT = {
   en: {
-    tag: "掼蛋 with friends. Bots fill empty seats.", name: "Your name", create: "Create a table", join: "Join",
+    tag: "Play with friends. Bots fill empty seats.", name: "Your name", create: "Create a table", join: "Join",
     code: "Code", practice: "Play 3 bots", rules: "How to play", other: "中文", joinTable: "Join table",
     table: "Table code", share: "Copy invite link", copied: "Link copied. Send it to your friends!", sit: "Sit here", bot: "Add bot",
     remove: "Remove", fill: "Fill with bots", start: "Start", waitHost: "Waiting for {n} to start", timer: "Turn timer", off: "Off", sec: "{n}s",
     partners: "Partners sit across from each other", leave: "Leave", watching: "Watching", offline: "offline",
     us: "Us", them: "Them", level: "Level", pass: "Pass", hint: "Hint", play: "Play", cant: "Nothing beats this",
-    sf: "Flush", group: "Group", reset: "Reset", lead: "Your lead", auto: "Autoplay is on", back: "I'm back", passed: "Pass",
+    sf: "Flush", group: "Group these", arrange: "Auto group", reset: "Reset", partner: "Partner", rival: "Rival", wildTag: "WILD", lvTag: "LV", tags: { bomb: "{n} BOMB", sf: "FLUSH", jokers: "JOKERS", straight: "STRAIGHT", full: "FULL", tube: "TUBE", plate: "PLATE" }, invite: "Invite friends", friends: "Play with friends", friendsD: "Bots fill the gaps", practiceD: "Start right away", joinD: "Have a table code?", more: "Menu", team: "Blue team", lead: "Your lead", auto: "Autoplay is on", back: "I'm back", passed: "Pass",
     places: ["1st", "2nd", "3rd", "Last"], left: "{n} left", mate: "You're out! This is your partner's hand",
     tribute: "Tribute", gives: "{a} gives {b}", returns: "returned", pick: "Choose a card, 10 or lower, to return", waitReturn: "Waiting for the return card",
     giveback: "Return card", resist: "Tribute refused! Two big jokers", first: "{a} leads", inherit: "{a} takes over the lead",
@@ -32,7 +32,7 @@ const TEXT = {
     table: "房间号", share: "复制邀请链接", copied: "链接已复制，发给好友吧！", sit: "坐这里", bot: "加机器人", remove: "移除", fill: "机器人补位", start: "开始", waitHost: "等待{n}开始", timer: "出牌时间", off: "不限", sec: "{n}秒",
     partners: "对面的玩家是队友", leave: "离开", watching: "旁观", offline: "离线",
     us: "我方", them: "对方", level: "本局打", pass: "不出", hint: "提示", play: "出牌", cant: "没有牌大过上家",
-    sf: "同花顺", group: "理牌", reset: "恢复", lead: "请出牌", auto: "托管中", back: "取消托管", passed: "不出",
+    sf: "同花顺", group: "理牌", arrange: "一键理", reset: "恢复", partner: "队友", rival: "对手", wildTag: "逢人配", lvTag: "级", tags: { bomb: "{n}炸", sf: "同花顺", jokers: "王炸", straight: "顺子", full: "三带二", tube: "三连对", plate: "钢板" }, invite: "邀请好友", friends: "好友房", friendsD: "空位由机器人补上", practiceD: "马上开局", joinD: "输入房间号", more: "菜单", team: "蓝队", lead: "请出牌", auto: "托管中", back: "取消托管", passed: "不出",
     places: ["头游", "二游", "三游", "末游"], left: "剩{n}张", mate: "你已出完，正在看队友的牌",
     tribute: "进贡", gives: "{a} 进贡给 {b}", returns: "还贡", pick: "请选择一张10或以下的牌还贡", waitReturn: "等待还贡", giveback: "还贡", resist: "抗贡！双大王", first: "{a} 先出", inherit: "{a} 接风",
     bomb: "炸弹", sfx: "同花顺", jokers: "天王炸", tube: "三连对", plate: "钢板", tubeD: "三组连续对子", plateD: "两组连续三张", which: "选择牌型",
@@ -53,7 +53,7 @@ const RULES = {
 <h3>Bombs, weakest to strongest</h3><p>4 of a kind, 5 of a kind, straight flush, 6 of a kind and up, four jokers.</p>
 <h3>Tribute</h3><p>Next hand, last place gives their best card (never a wild) to 1st and gets back a card of 10 or lower. If a team finishes 1st and 2nd, both losers give. Holding both big jokers cancels it.</p>
 <h3>Taking over</h3><p>If you go out and nobody beats your last play, your partner leads.</p>
-<h3>Table controls</h3><p>Tap or swipe to select cards. <b>Group</b> stacks the selected cards together. <b>Flush</b> finds your straight flushes. Keys: Enter to play, P to pass, H for a hint, Esc to clear.</p>`,
+<h3>Table controls</h3><p><b>Auto group</b> sorts your hand into the best straight flushes, bombs, straights and full houses. After that, tap a card to pick its whole group, and tap again to keep only that card. Swipe to pick cards one by one, and use <b>Group these</b> to make your own stack. <b>Flush</b> steps through your straight flushes. Keys: G to auto group, Enter to play, P to pass, H for a hint, Esc to clear.</p>`,
   zh: `<h3>目标</h3><p>四人两队，对家为队友，两副牌每人27张。先出完牌，先打过A的一队获胜。</p>
 <h3>升级</h3><p>从2打起。头游一方升级：队友二游升3级，三游升2级，末游升1级。打A时必须拿头游，且队友不能是末游。三次不过A退回打2。</p>
 <h3>特殊牌</h3><ul><li>级牌大于A，小于王。</li><li>两张<b>红桃级牌</b>是逢人配，可当除王以外的任意牌。</li></ul>
@@ -61,26 +61,30 @@ const RULES = {
 <h3>炸弹从小到大</h3><p>四张、五张、同花顺、六张及以上、四大天王。</p>
 <h3>进贡</h3><p>下一局末游把最大的牌（逢人配除外）进贡给头游，头游还一张10或以下的牌。双下时两人都进贡。进贡方有两张大王可以抗贡。</p>
 <h3>接风</h3><p>出完最后一手无人能压时，由队友接风出牌。</p>
-<h3>操作</h3><p>点击或滑动选牌。<b>理牌</b>把选中的牌放成一列，<b>同花顺</b>查找手里的同花顺。快捷键：Enter 出牌，P 不出，H 提示，Esc 取消。</p>`,
+<h3>操作</h3><p><b>一键理</b>自动理出同花顺、炸弹、顺子和三带二。理牌后点一张选中整组，再点一次只留这一张。滑动可逐张选牌，<b>理牌</b>把选中的牌放成一列，<b>同花顺</b>查找手里的同花顺。快捷键：G 一键理，Enter 出牌，P 不出，H 提示，Esc 取消。</p>`,
 };
 
 /* ----------------------------------------------------------------- cards */
-const SUITS = ["♠", "♥", "♣", "♦"].map((s) => s + "\uFE0E");
 const rankOf = (c) => { const k = c % 54; return k < 52 ? (k >> 2) + 2 : k - 36; };
 const suitOf = (c) => (c % 54 < 52 ? (c % 54) & 3 : -1);
-const rankName = (r) => ({ 11: "J", 12: "Q", 13: "K", 14: "A", 16: "🃏", 17: "🃏" }[r] || String(r));
-const isWild = (c) => suitOf(c) === 1 && rankOf(c) === S.level;
+const rankName = (r) => ({ 11: "J", 12: "Q", 13: "K", 14: "A" }[r] || String(r));
+const isWild = (c) => suitOf(c) === 1 && rankOf(c) === S?.level;
 function cardHtml(c, as, attrs = "") {
   const r = rankOf(c), s = suitOf(c);
-  if (r > 15) return `<div class="card jk ${r === 17 ? "r" : ""}" ${attrs}><b>JOKER</b><em>${r === 17 ? "🤡" : "🃏"}</em></div>`;
-  const cls = `${s & 1 ? "r" : ""} ${isWild(c) ? "wild" : r === S.level ? "lvl" : ""}`;
-  return `<div class="card ${cls}" ${attrs}><b>${rankName(r)}</b><i>${SUITS[s]}</i><em>${SUITS[s]}</em>${as ? `<span class="as">=${rankName(as)}</span>` : ""}</div>`;
+  if (r > 15) return `<div class="card jk ${r === 17 ? "r" : ""}" ${attrs}><b>JOKER</b><svg class="pip big"><use href="#jester"/></svg></div>`;
+  const wild = isWild(c), lvl = r === S?.level;
+  return `<div class="card ${s & 1 ? "r" : ""} ${wild ? "wild" : ""} ${r === 10 ? "ten" : ""}" ${attrs}><b>${rankName(r)}</b>${ART.suit(s, "small")}${ART.suit(s, "big")}
+    ${lvl ? `<span class="lv-tag"><i>${t("lvTag")}</i></span>` : ""}${as ? `<span class="as">${rankName(as)}</span>` : ""}</div>`;
 }
+const tagText = (type, n) => {
+  const w = TEXT[lang].tags[type];
+  return w ? w.replace("{n}", lang === "zh" ? "零一二三四五六七八九十"[n] : n) : "";
+};
 
 /* ----------------------------------------------------------------- state */
 let S = null;                       // latest view from the server
 let room = null, stream = null, lastEvent = null, clockEnd = 0;
-let selected = new Set(), stacks = [], handNo = null, moves = null, moveAt = 0, movesFor = "";
+let selected = new Set(), stacks = [], arranged = store.get("arranged", "0") === "1", arranging = false, handNo = null, moves = null, moveAt = 0, movesFor = "";
 let resultSeen = 0, showCounter = store.get("counter", "0") === "1", soundOn = store.get("sound", "1") === "1";
 let myName = store.get("name", ""), myAvatar = store.get("avatar", "🥚"), busy = false;
 const AVATARS = ["🥚", "🐼", "🦊", "🐯", "🐰", "🐵", "🐲", "🐱", "🐶", "🐸", "🦁", "🐷"];
@@ -164,11 +168,12 @@ function receive(v) {
   }
   if (v.hand_no !== handNo) {
     handNo = v.hand_no; selected.clear(); moves = null;
-    try { const k = JSON.parse(store.get("stacks", "null")); stacks = k && k.key === room + handNo ? k.stacks : []; } catch { stacks = []; }
+    try { const k = JSON.parse(store.get("stacks", "null")); stacks = k && k.key === room + handNo && k.stacks.every((g) => g.cards) ? k.stacks : []; } catch { stacks = []; }
     if ($("modal").dataset.kind === "result") closeModal();
   }
   show("table");
   draw();
+  if (arranged && stale()) arrange();
   const fresh = lastEvent === null ? [] : v.events.filter((e) => e.id > lastEvent);
   lastEvent = v.events.at(-1)?.id ?? 0;
   fresh.forEach(effect);
@@ -186,17 +191,19 @@ function show(id) {
 }
 function home() {
   const code = (new URLSearchParams(location.search).get("room") || "").toUpperCase().slice(0, 4);
+  const fan = [12 + 54, 48, 9 + 40, 53, 34].map((c, i) => `<div style="--i:${i - 2}">${cardHtml(c)}</div>`).join("");
   $("home").innerHTML = `
-    <div class="logo"><img src="/icon.svg" alt=""><h1>Guan Dan<span>${t("tag")}</span></h1></div>
+    <div class="hero"><div class="fan">${fan}</div>${logoSvg()}<p>${t("tag")}</p></div>
     <form class="panel" id="hello">
-      <label>${t("name")}<input id="nm" maxlength="14" autocomplete="nickname" value="${esc(myName)}" required></label>
-      <div class="avatars">${AVATARS.map((a) => `<button type="button" data-av="${a}" aria-pressed="${a === myAvatar}">${a}</button>`).join("")}</div>
-      ${code ? `<button class="btn" data-go="link">${t("joinTable")} ${esc(code)}</button>` : ""}
-      <button class="btn ${code ? "plain" : ""}" data-go="create">${t("create")}</button>
-      <button class="btn blue" data-go="practice">${t("practice")}</button>
-      ${code ? "" : `<div class="row join"><input id="cd" maxlength="4" placeholder="${t("code")}" aria-label="${t("code")}" autocapitalize="characters" autocomplete="off"><button class="btn plain" data-go="code">${t("join")}</button></div>`}
-    </form>
-    <div class="links"><button data-rules>${t("rules")}</button><button data-lang>${t("other")}</button></div>`;
+      <div class="who"><button type="button" class="face us" data-faces aria-label="Avatar">${avatarSvg(myAvatar)}</button>
+        <label>${t("name")}<input id="nm" maxlength="14" autocomplete="nickname" value="${esc(myName)}" required></label></div>
+      <div class="avatars" id="faces" ${myName ? "hidden" : ""}>${AVATARS.map((a) => `<button type="button" class="face" data-av="${a}" aria-pressed="${a === myAvatar}">${avatarSvg(a)}</button>`).join("")}</div>
+      ${code ? `<button class="btn gold wide" data-go="link">${t("joinTable")} ${esc(code)}</button>` : ""}
+      <div class="tiles"><button class="tile orange" data-go="create"><b>${t("friends")}</b><span>${t("friendsD")}</span>${ART.suit(1)}</button>
+        <button class="tile blue" data-go="practice"><b>${t("practice")}</b><span>${t("practiceD")}</span>${ART.suit(0)}</button></div>
+      ${code ? "" : `<div class="join"><input id="cd" maxlength="4" placeholder="${t("joinD")}" aria-label="${t("code")}" autocapitalize="characters" autocomplete="off"><button class="btn gold" data-go="code">${t("join")}</button></div>`}
+      <div class="links"><button type="button" data-rules>${t("rules")}</button><button type="button" data-lang>${t("other")}</button></div>
+    </form>`;
   show("home");
   $("home").onclick = (e) => {
     const b = e.target.closest("button");
@@ -204,6 +211,8 @@ function home() {
     if (b.dataset.av) {
       myAvatar = b.dataset.av;
       document.querySelectorAll("[data-av]").forEach((x) => x.setAttribute("aria-pressed", x === b));
+      document.querySelector("[data-faces]").innerHTML = avatarSvg(myAvatar);
+    } else if ("faces" in b.dataset) { $("faces").hidden = !$("faces").hidden;
     } else if ("rules" in b.dataset) rules();
     else if ("lang" in b.dataset) { myName = $("nm").value; switchLang(); }
   };
@@ -237,22 +246,22 @@ function switchLang() {
 function lobby() {
   const host = S.seats.find((s) => s?.host)?.name || "";
   const seat = (s, i) => {
-    const face = s ? `<div class="face ${i % 2 ? "" : "us"} ${s.online ? "" : "off"}">${s.avatar}</div><div class="name">${esc(s.name)}${s.host ? " 👑" : ""}</div>`
-      : `<div class="face empty ${i % 2 ? "" : "us"}">+</div>`;
+    const face = s ? `<div class="face ${i % 2 ? "" : "us"} ${s.online ? "" : "off"}">${avatarSvg(s.avatar)}${s.host ? '<span class="crown">♛</span>' : ""}</div><div class="name">${esc(s.name)}</div>`
+      : `<button class="face empty ${i % 2 ? "" : "us"}" data-act="sit" data-seat="${i}" aria-label="${t("sit")}">+</button>`;
     const b = [];
-    if (i !== S.you && (!s || s.bot)) b.push(`<button class="btn blue" data-act="sit" data-seat="${i}">${t("sit")}</button>`);
-    if (S.host && !s) b.push(`<button class="btn plain" data-act="addbot" data-seat="${i}">${t("bot")}</button>`);
-    if (S.host && s && i !== S.you) b.push(`<button class="btn plain" data-act="kick" data-seat="${i}">${t("remove")}</button>`);
-    return `<div class="place s${i}">${face}${b.join("")}</div>`;
+    if (i !== S.you && (!s || s.bot)) b.push(`<button class="chip" data-act="sit" data-seat="${i}">${t("sit")}</button>`);
+    if (S.host && !s) b.push(`<button class="chip" data-act="addbot" data-seat="${i}">${t("bot")}</button>`);
+    if (S.host && s && i !== S.you) b.push(`<button class="chip" data-act="kick" data-seat="${i}">${t("remove")}</button>`);
+    return `<div class="place s${i}">${face}<div class="chips">${b.join("")}</div></div>`;
   };
   const full = S.seats.every(Boolean);
   $("lobby").innerHTML = `
-    <div class="code"><small>${t("table")}</small><b>${S.code}</b><button class="btn" data-share>${t("share")}</button></div>
-    <div class="square">${S.seats.map(seat).join("")}</div>
-    <small>${t("partners")}${S.watching.length ? ` · ${t("watching")}: ${S.watching.map(esc).join(", ")}` : ""}</small>
+    <div class="code"><small>${t("table")}</small><b>${S.code}</b><button class="btn gold" data-share>${t("share")}</button></div>
+    <div class="square"><div class="mini-felt"></div>${S.seats.map(seat).join("")}</div>
+    <div class="panel bar"><small>${t("partners")}${S.watching.length ? ` · ${t("watching")}: ${S.watching.map(esc).join(", ")}` : ""}</small>
     ${S.host ? `<div class="row"><label>${t("timer")} <select id="tm">${[0, 20, 30, 60].map((n) => `<option value="${n}" ${n === S.timer ? "selected" : ""}>${n ? t("sec", { n }) : t("off")}</option>`).join("")}</select></label>
-      ${full ? "" : `<button class="btn blue" data-act="fill">${t("fill")}</button>`}<button class="btn" data-act="start" ${full ? "" : "disabled"}>${t("start")}</button></div>` : `<div>${t("waitHost", { n: esc(host) })}</div>`}
-    <div class="links"><button data-rules>${t("rules")}</button><button data-lang>${t("other")}</button><button data-leave>${t("leave")}</button></div>`;
+      ${full ? "" : `<button class="btn blue" data-act="fill">${t("fill")}</button>`}<button class="btn gold" data-act="start" ${full ? "" : "disabled"}>${t("start")}</button></div>` : `<div>${t("waitHost", { n: esc(host) })}</div>`}
+    <div class="links"><button data-rules>${t("rules")}</button><button data-lang>${t("other")}</button><button data-leave>${t("leave")}</button></div></div>`;
   show("lobby");
   if ($("tm")) $("tm").onchange = (e) => act("timer", { value: +e.target.value });
   $("lobby").onclick = (e) => {
@@ -287,29 +296,30 @@ const ours = (team) => team === base() % 2;
 const teamName = (team) => (S.you == null ? t(team ? "teamB" : "teamA") : t(ours(team) ? "us" : "them"));
 const ICON = {
   count: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16M15 4v16"/></svg>',
+  rules: '<svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7"/></svg>',
   chat: '<svg viewBox="0 0 24 24"><path d="M4 5h16v11H11l-5 4v-4H4z"/></svg>',
   sound: '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></svg>',
   mute: '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6"/></svg>',
+  flush: '<svg viewBox="0 0 24 24"><path d="M5 6l6-2 5 14-6 2zM12 4l6 1-2 9"/></svg>',
+  reset: '<svg viewBox="0 0 24 24"><path d="M5 5v5h5M5.500 10a7 7 0 1 1-.5 4"/></svg>',
+  bolt: '<svg viewBox="0 0 24 24"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg>',
   menu: '<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
 };
 function waitingOn(i) {
   return S.phase === "play" ? S.turn === i : S.phase === "tribute" && S.tribute.some((x) => x.taker === i && x.back == null);
 }
 function seatHtml(i) {
-  const s = S.seats[i], p = pos(i), turn = waitingOn(i);
-  return `<div class="seat p${p} ${turn ? "turn" : ""}" data-s="${i}"><div class="face ${i % 2 === base() % 2 ? "us" : ""} ${s.online ? "" : "off"}">${s.avatar}
-    ${turn && S.timer && !s.bot && !s.auto ? '<span class="clock"></span>' : ""}
-    ${s.place ? `<span class="badge place${s.place}">${t("places")[0] && TEXT[lang].places[s.place - 1]}</span>` : ""}
-    ${s.auto ? '<span class="robot">🤖</span>' : ""}
-    ${s.count && s.count <= 10 && p ? `<span class="left">${t("left", { n: s.count })}</span>` : ""}</div>
-    <div class="name">${esc(s.name)}</div></div>`;
+  const s = S.seats[i], p = pos(i), turn = waitingOn(i), us = i % 2 === base() % 2;
+  const role = S.you == null ? "" : `<span class="role">${p === 0 ? "" : t(us ? "partner" : "rival")}</span>`;
+  return `<div class="seat p${p} ${turn ? "turn" : ""}" data-s="${i}"><div class="face ${us ? "us" : ""} ${s.online ? "" : "off"}">${avatarSvg(s.avatar)}${p ? role : ""}
+    ${s.auto ? '<span class="robot">AUTO</span>' : ""}</div>
+    <div class="plate"><span class="name">${esc(s.name)}</span>${s.place ? `<span class="badge place${s.place}">${TEXT[lang].places[s.place - 1]}</span>` : s.count && s.count <= 10 && p ? `<span class="left">${t("left", { n: s.count })}</span>` : ""}</div></div>`;
 }
 function draw() {
   const u = ours(0) ? 0 : 1, th = 1 - u;
-  const lv = (team, c) => `<span class="${c}">${teamName(team)}</span><b class="${S.declarer === team || S.declarer == null ? "on" : c}">${rankName(S.levels[team])}</b>`;
-  put("score", `<div class="lv">${lv(u, "u")}${lv(th, "t")}</div><div class="now">${t("level")}<b>${rankName(S.level)}</b></div>`);
-  put("tools", `<button data-t="count" aria-label="${t("count")}" title="${t("count")}" aria-pressed="${showCounter}">${ICON.count}</button><button data-t="chat" aria-label="${t("chat")}" title="${t("chat")}">${ICON.chat}</button>
-    <button data-t="sound" aria-label="${t("sound")}" title="${t("sound")}">${soundOn ? ICON.sound : ICON.mute}</button><button data-t="menu" aria-label="${t("menu")}" title="${t("menu")}">${ICON.menu}</button>`);
+  const lv = (team, c) => `<div class="lv ${c} ${S.declarer === team ? "on" : ""}"><span>${teamName(team)}</span><b>${rankName(S.levels[team])}</b></div>`;
+  put("score", `<button data-t="menu" aria-label="${t("menu")}" title="${t("menu")}">${ICON.menu}</button>${lv(u, "u")}${lv(th, "t")}<button data-t="count" aria-label="${t("count")}" title="${t("count")}" aria-pressed="${showCounter}">${ICON.count}</button>`);
+  put("tools", `<button data-t="rules" aria-label="${t("rules")}" title="${t("rules")}">${ICON.rules}</button><button data-t="sound" aria-label="${t("sound")}" title="${t("sound")}">${soundOn ? ICON.sound : ICON.mute}</button>`);
   drawCounter();
   if (put("seats", [1, 2, 3].map((p) => seatHtml((base() + p) % 4)).join(""))) bubbles.forEach(drawBubble);
   drawPlays();
@@ -327,17 +337,18 @@ function drawCounter() {
   const label = (r) => (r === 17 ? '<span class="hot">★</span>' : r === 16 ? "☆" : rankName(r));
   put("counter", `<table><tr>${ranks.map((r) => `<td>${label(r)}</td>`).join("")}</tr><tr>${ranks.map((r) => `<td class="${n(r) === 0 ? "zero" : n(r) >= 4 ? "hot" : ""}">${n(r)}</td>`).join("")}</tr></table>`);
 }
-const playKey = {};
+const playKey = {}, CLOCK = '<span class="clock"></span>';
 function drawPlays() {
   const mineHidden = S.phase === "play" && S.turn === S.you;
   for (let p = 0; p < 4; p++) {
     let el = document.querySelector(".play" + p);
     if (!el) { el = document.createElement("div"); el.className = "play" + p; $("plays").append(el); }
     const x = S.table[(base() + p) % 4];
-    const key = !x || S.phase === "tribute" || (p === 0 && mineHidden) ? "" : JSON.stringify([x, S.level, lang]);
+    const seat = (base() + p) % 4, wait = p && S.phase === "play" && S.turn === seat, clock = wait && S.timer && !S.seats[seat].bot && !S.seats[seat].auto;
+    const key = wait ? (clock ? "clock" : "dots") : !x || S.phase === "tribute" || (p === 0 && mineHidden) ? "" : JSON.stringify([x, S.level, lang]);
     if (playKey[p] === key) continue;
     playKey[p] = key;
-    el.innerHTML = !key ? "" : x === "pass" ? `<span class="passed">${t("passed")}</span>` : x.cards.map((c) => cardHtml(c, x.wild[c])).join("");
+    el.innerHTML = !key ? "" : wait ? (clock ? CLOCK : '<span class="dots"><i></i><i></i><i></i></span>') : x === "pass" ? `<span class="passed">${t("passed")}</span>` : x.cards.map((c) => cardHtml(c, x.wild[c])).join("");
     el.classList.toggle("many", el.children.length > 6);
     el.firstChild && [...el.children].forEach((c) => c.classList.add("in"));
   }
@@ -345,69 +356,106 @@ function drawPlays() {
 function drawCentre() {
   let h = "";
   if (S.phase === "tribute") {
-    h = `<div class="swap">${S.tribute.map((x) => `<div class="line">${t("gives", { a: who(x.giver), b: who(x.taker) })} ${cardHtml(x.card)}${x.back == null ? "" : `${t("returns")} ${cardHtml(x.back)}`}</div>`).join("")}
+    h = `<div class="swap"><div class="lines">${S.tribute.map((x) => `<div class="line">${t("gives", { a: who(x.giver), b: who(x.taker) })} ${cardHtml(x.card)}${x.back == null ? "" : `${t("returns")} ${cardHtml(x.back)}`}</div>`).join("")}</div>
       <div>${S.returns?.length ? t("pick") : t("waitReturn")}</div></div>`;
   }
   put("centre", h);
 }
 function drawMid() {
   const mine = S.you != null, myTurn = mine && S.phase === "play" && S.turn === S.you, me = mine && S.seats[S.you];
+  const clock = S.timer && !me?.auto ? CLOCK : "";
+  const b = (a, cls, text, off) => `<button class="btn ${cls}" data-a="${a}" ${off ? "disabled" : ""}>${text}</button>`;
   let acts = "";
-  if (mine && me.auto && !me.place) acts = `<span>🤖 ${t("auto")}</span><button class="btn" data-a="back">${t("back")}</button>`;
-  else if (S.phase === "tribute" && S.returns?.length) acts = `<button class="btn" data-a="giveback" ${selected.size === 1 ? "" : "disabled"}>${t("giveback")}</button>`;
-  else if (myTurn && !S.can) acts = `<span>${t("cant")}</span><button class="btn" data-a="pass">${t("pass")}</button>`;
-  else if (myTurn) acts = `${S.lead ? "" : `<button class="btn blue" data-a="pass">${t("pass")}</button>`}<button class="btn blue" data-a="hint">${t("hint")}</button><button class="btn" data-a="play" ${selected.size ? "" : "disabled"}>${t("play")}</button>`;
-  else if (S.result && !$("modal").dataset.kind) acts = `<button class="btn" data-a="result">${t(S.result.won ? "again" : "next")}</button>`;
+  if (mine && me.auto && !me.place) acts = `<span class="say">${t("auto")}</span>${b("back", "gold", t("back"))}`;
+  else if (S.phase === "tribute" && S.returns?.length) acts = clock + b("giveback", "gold", t("giveback"), selected.size !== 1);
+  else if (myTurn && !S.can) acts = `${clock}<span class="say">${t("cant")}</span>${b("pass", "gold", t("pass"))}`;
+  else if (myTurn) acts = `${S.lead ? "" : b("pass", "green", t("pass"))}${clock}${b("hint", "blue", t("hint"))}${b("play", "gold", t("play"), !selected.size)}`;
+  else if (S.result && !$("modal").dataset.kind) acts = b("result", "gold", t(S.result.won ? "again" : "next"));
+  put("acts", acts);
   const canSort = mine && S.hand.length > 1 && !S.result;
-  const sort = canSort ? `<button class="btn plain" data-a="flush">${t("sf")}</button><button class="btn plain" data-a="group" ${selected.size ? "" : "disabled"}>${t("group")}</button><button class="btn plain" data-a="reset" ${stacks.length ? "" : "disabled"}>${t("reset")}</button>` : "";
-  if (put("mid", `${seatHtml(base())}<div class="acts">${acts}</div><div class="sort">${sort}</div>`)) bubbles.forEach(drawBubble);
+  const pill = (a, icon, text, off, cls = "") => `<button class="pill ${cls}" data-a="${a}" ${off ? "disabled" : ""}>${icon}<span>${text}</span></button>`;
+  const sort = canSort ? pill("flush", ICON.flush, t("sf")) + pill("reset", ICON.reset, t("reset"), !stacks.length) + pill("group", ICON.bolt, t(selected.size ? "group" : "arrange"), false, "main") : "";
+  if (put("mid", `${seatHtml(base())}<div class="sort">${sort}${pill("chat", ICON.chat, t("chat"), false, "talk")}</div>`)) bubbles.forEach(drawBubble);
+  tickClock();
 }
 
-/* the hand: one column per rank, plus any stacks the player made */
+/* The hand: one column per rank, or one per combination once arranged. */
 function columns(cards) {
   const have = new Set(cards);
-  const own = stacks.map((g) => g.filter((c) => have.has(c))).filter((g) => g.length);
-  const used = new Set(own.flat()), cols = new Map();
+  const own = stacks.map((g) => ({ ...g, cards: g.cards.filter((c) => have.has(c)) })).filter((g) => g.cards.length);
+  const used = new Set(own.flatMap((g) => g.cards)), cols = new Map();
   for (const c of cards) {
     if (used.has(c)) continue;
     const r = rankOf(c);
-    if (!cols.has(r)) cols.set(r, []);
-    cols.get(r).push(c);
+    if (!cols.has(r)) cols.set(r, { cards: [] });
+    cols.get(r).cards.push(c);
   }
-  return [...own, ...cols.values()];
+  return [...own, ...cols.values()].map((g) => ({ ...g, tag: tagOf(g) }));
+}
+function tagOf(g) {
+  const n = g.cards.length, whole = !g.size || g.size === n;
+  if (g.type && whole) return tagText(g.type, n);
+  const same = n >= 4 && g.cards.every((c) => rankOf(c) === rankOf(g.cards[0])) && rankOf(g.cards[0]) < 16;
+  return same ? tagText("bomb", n) : "";
+}
+/* After a play or a tribute, does the arrangement need working out again? */
+function stale() {
+  const have = new Set(S.hand), placed = new Set(stacks.flatMap((g) => g.cards));
+  return S.hand.length > 0 && !S.result && S.you != null && (S.hand.some((c) => !placed.has(c)) ||
+    stacks.some((g) => { const n = g.cards.filter((c) => have.has(c)).length; return n && n < g.cards.length; }));
+}
+async function arrange() {
+  if (arranging) return;
+  arranging = true;
+  const hand = S.hand, r = await act("arrange");
+  arranging = false;
+  if (!r || !S?.hand) return;
+  if (S.hand.join() !== hand.join()) return arrange();     // cards changed meanwhile
+  const down = (type) => ["straight", "sf", "tube", "plate"].includes(type);
+  stacks = r.moves.map((m) => ({ type: m.type, size: m.cards.length, cards: down(m.type) ? m.cards.slice().reverse() : m.cards }));
+  arranged = true; store.set("arranged", "1");
+  saveStacks(); drawHand(); drawMid();
 }
 function drawHand() {
   const cards = S.mate || S.hand, el = $("hand"), look = !!S.mate;
   el.classList.toggle("look", look);
   for (const c of selected) if (!S.hand.includes(c)) selected.delete(c);
-  const W = el.clientWidth, H = el.clientHeight, cols = columns(cards);
-  const cw = Math.min(U * 16, H * .36, W / (cols.length * .84 + .16) - U * .5), step = Math.min(cw + U * .7, (W - cw - U * 5) / Math.max(1, cols.length - 1));
-  const x0 = (W - cw - step * (cols.length - 1)) / 2, ch = cw * 1.4, bottom = H - ch - U * 1.5;
-  const old = new Map([...el.querySelectorAll(".card")].map((n) => [+n.dataset.c, n]));
+  const W = el.clientWidth, H = el.clientHeight, cols = columns(cards), n = cols.length;
+  const tall = Math.max(1, ...cols.map((g) => g.cards.length));
+  const cw = Math.min(U * 15.5, Math.max(U * 10.5, H / (1.36 + .43 * (tall - 1))), W / (n * .86 + .14)), step = Math.min(cw * .985, (W - cw) / Math.max(1, n - 1));
+  const x0 = (W - cw - step * (n - 1)) / 2, bottom = H - cw * 1.36;
+  const old = new Map([...el.querySelectorAll(".card")].map((x) => [+x.dataset.c, x]));
   let z = 0;
   cols.forEach((col, i) => {
-    const dy = Math.min(cw * .53, (bottom - U) / Math.max(1, col.length - 1));
-    col.forEach((c, j) => {
-      let n = old.get(c);
+    const dy = Math.min(cw * .5, bottom / Math.max(1, col.cards.length - 1));
+    col.cards.forEach((c, j) => {
+      const sig = S.level + lang, last = j === col.cards.length - 1;
+      let x = old.get(c);
       old.delete(c);
-      const sig = S.level + "";
-      if (!n || n.dataset.sig !== sig) {
-        n?.remove();
+      if (!x || x.dataset.sig !== sig) {
+        x?.remove();
         const w = document.createElement("div");
         w.innerHTML = cardHtml(c, null, `data-c="${c}" data-sig="${sig}"`);
-        n = w.firstChild;
-        el.append(n);
+        x = w.firstChild;
+        el.append(x);
       }
-      n.style.setProperty("--cw", cw + "px");
-      n.style.zIndex = ++z;
-      n.style.transform = `translate(${x0 + i * step}px, ${bottom - dy * (col.length - 1 - j)}px)`;
-      n.classList.toggle("on", selected.has(c));
-      n.classList.toggle("no", S.phase === "tribute" && !!S.returns?.length && !S.returns.includes(c));
+      const tag = !last ? "" : col.tag || (isWild(c) ? t("wildTag") : "");
+      let g = x.querySelector(".tag");
+      if (!tag) g?.remove();
+      else {
+        if (!g) { g = document.createElement("span"); x.append(g); }
+        g.className = "tag" + (col.tag ? "" : " hot"); g.textContent = tag;
+      }
+      x.style.setProperty("--cw", cw + "px");
+      x.style.zIndex = ++z;
+      x.style.transform = `translate(${x0 + i * step}px, ${bottom - dy * (col.cards.length - 1 - j)}px)`;
+      x.classList.toggle("on", selected.has(c));
+      x.classList.toggle("no", S.phase === "tribute" && !!S.returns?.length && !S.returns.includes(c));
     });
   });
-  old.forEach((n) => n.remove());
+  old.forEach((x) => x.remove());
   let cap = el.querySelector(".cap");
-  if (look && !cap) { cap = document.createElement("div"); cap.className = "cap"; el.append(cap); }
+  if (look && !cap) { cap = document.createElement("div"); cap.className = "cap say"; el.append(cap); }
   if (cap) { if (look) cap.textContent = t("mate"); else cap.remove(); }
 }
 let drag = null;
@@ -426,15 +474,33 @@ function pick(c) {
   sfx("tap");
   drawHand(); drawMid();
 }
+/* A tap picks a whole arranged group first, then narrows to one card. */
+function tap(c) {
+  const g = arranged && S.phase === "play" ? stacks.find((x) => x.type && x.cards.includes(c)) : null;
+  const group = g ? g.cards.filter((x) => S.hand.includes(x)) : [];
+  if (group.length > 1) {
+    const on = group.filter((x) => selected.has(x)).length;
+    if (on === 0) group.forEach((x) => selected.add(x));
+    else if (on === group.length) group.forEach((x) => x !== c && selected.delete(x));
+    else if (selected.has(c)) selected.delete(c);
+    else selected.add(c);
+    sfx("tap"); drawHand(); drawMid();
+  } else pick(c);
+}
 $("hand").addEventListener("pointerdown", (e) => {
   if (!S || S.mate || S.you == null || S.result) return;
   const c = cardAt(e);
   if (c == null) { selected.clear(); drawHand(); drawMid(); return; }
-  drag = { on: !selected.has(c), seen: new Set() };
+  drag = { on: !selected.has(c), seen: new Set(), from: c, moved: false };
+});
+addEventListener("pointermove", (e) => {
+  if (!drag || !S || S.phase === "tribute") return;
+  const c = cardAt(e);
+  if (!drag.moved && (c === drag.from || c == null)) return;
+  if (!drag.moved) { drag.moved = true; pick(drag.from); }
   pick(c);
 });
-addEventListener("pointermove", (e) => { if (drag && S && !(S.phase === "tribute")) pick(cardAt(e)); });
-addEventListener("pointerup", () => { drag = null; });
+addEventListener("pointerup", () => { if (drag && !drag.moved && S?.hand?.includes(drag.from)) tap(drag.from); drag = null; });
 addEventListener("pointercancel", () => { drag = null; });
 
 function select(cards) { selected = new Set(cards); drawHand(); drawMid(); }
@@ -454,7 +520,7 @@ async function play(as) {
   const r = await act("play", { cards: [...selected], ...(as ? { as } : {}) });
   busy = false;
   if (r?.options) {
-    modal("choose", `<h2>${t("which")}</h2><div class="row">${r.options.map((o) => `<button class="btn" data-as="${o}">${t(o)}: ${t(o + "D")}</button>`).join("")}</div>`);
+    modal("choose", `<h2>${t("which")}</h2><div class="row">${r.options.map((o) => `<button class="btn gold" data-as="${o}">${t(o)}: ${t(o + "D")}</button>`).join("")}</div>`);
   } else if (r) selected.clear();
 }
 const actions = {
@@ -466,34 +532,37 @@ const actions = {
   giveback: () => act("giveback", { card: [...selected][0] }).then((r) => r && selected.clear()),
   result: () => result(),
   group() {
-    const sel = [...selected];
-    stacks = stacks.map((g) => g.filter((c) => !selected.has(c))).filter((g) => g.length);
-    const v = (c) => (rankOf(c) === S.level ? 15 : rankOf(c));
-    stacks.unshift(sel.sort((a, b) => v(b) - v(a)));
+    if (!selected.size) return arrange();
+    const v = (c) => (rankOf(c) === S.level ? 15 : rankOf(c)), sel = [...selected].sort((a, b) => v(b) - v(a));
+    stacks = stacks.map((g) => ({ ...g, cards: g.cards.filter((c) => !selected.has(c)) })).filter((g) => g.cards.length);
+    stacks.unshift({ cards: sel });
+    arranged = false; store.set("arranged", "0");
     saveStacks(); select([]);
   },
-  reset() { stacks = []; saveStacks(); select([]); },
+  reset() { stacks = []; arranged = false; store.set("arranged", "0"); saveStacks(); select([]); },
+  chat: () => chat(),
 };
 const saveStacks = () => store.set("stacks", JSON.stringify({ key: room + handNo, stacks }));
-$("mid").onclick = (e) => { const a = e.target.closest("[data-a]"); if (a && !a.disabled) actions[a.dataset.a](); };
-$("tools").onclick = (e) => {
+$("mid").onclick = $("acts").onclick = (e) => { const a = e.target.closest("[data-a]"); if (a && !a.disabled) actions[a.dataset.a](); };
+$("tools").onclick = $("score").onclick = (e) => {
   const k = e.target.closest("button")?.dataset.t;
   if (k === "count") { showCounter = !showCounter; store.set("counter", showCounter ? "1" : "0"); draw(); }
   if (k === "sound") { soundOn = !soundOn; store.set("sound", soundOn ? "1" : "0"); draw(); }
-  if (k === "chat") chat();
+  if (k === "rules") rules();
   if (k === "menu") menu();
 };
 $("seats").onclick = (e) => {
   const i = +e.target.closest(".seat")?.dataset.s;
-  if (S.you == null && S.seats[i]?.bot) modal("seat", `<h2>${who(i)}</h2><button class="btn" data-take="${i}">${t("takeSeat")}</button><button class="btn plain" data-x>${t("close")}</button>`);
+  if (S.you == null && S.seats[i]?.bot) modal("seat", `<h2>${who(i)}</h2><button class="btn gold" data-take="${i}">${t("takeSeat")}</button><button class="btn soft" data-x>${t("close")}</button>`);
 };
 addEventListener("keydown", (e) => {
   if (e.key === "Escape" && $("modal").dataset.kind && $("modal").dataset.kind !== "result") return closeModal();
   if (!S || $("table").hidden || $("modal").dataset.kind || e.target.matches("input,button") && e.key === "Enter") return;
-  const k = e.key.toLowerCase(), b = (a) => document.querySelector(`#mid [data-a=${a}]:not(:disabled)`)?.click();
+  const k = e.key.toLowerCase(), b = (a) => document.querySelector(`#acts [data-a=${a}]:not(:disabled), #mid [data-a=${a}]:not(:disabled)`)?.click();
   if (k === "enter") b(S.phase === "tribute" ? "giveback" : "play");
   if (k === "p") b("pass");
   if (k === "h") b("hint");
+  if (k === "g") b("group");
   if (k === "escape") select([]);
 });
 
@@ -522,10 +591,10 @@ $("modal").onclick = (e) => {
   if (d.m === "share") share();
   if (d.m === "leave") act("leave").then(exit);
 };
-const rules = () => modal("rules", `<h2>${t("rules")}</h2>${RULES[lang]}<button class="btn" data-x>${t("close")}</button>`);
+const rules = () => modal("rules", `<h2>${t("rules")}</h2>${RULES[lang]}<button class="btn gold" data-x>${t("close")}</button>`);
 function chat() {
   modal("chat", `<h2>${t("chat")}</h2><div class="phrases">${TEXT[lang].phrases.map((p, i) => `<button data-phrase="${i}">${p}</button>`).join("")}</div>
-    <form><input maxlength="80" placeholder="${t("say")}" aria-label="${t("say")}"><button class="btn">${t("send")}</button></form><button class="btn plain" data-x>${t("close")}</button>`);
+    <form><input maxlength="80" placeholder="${t("say")}" aria-label="${t("say")}"><button class="btn gold">${t("send")}</button></form><button class="btn soft" data-x>${t("close")}</button>`);
   $("modal").querySelector("form").onsubmit = (e) => {
     e.preventDefault();
     const text = e.target.querySelector("input").value.trim();
@@ -533,18 +602,18 @@ function chat() {
     closeModal();
   };
 }
-const menu = () => modal("menu", `<h2>${t("table")} ${S.code}</h2><button class="btn" data-m="share">${t("share")}</button><button class="btn plain" data-m="rules">${t("rules")}</button><button class="btn plain" data-m="lang">${t("other")}</button>
-  ${S.host ? `<button class="btn plain" data-m="lobby">${t("endGame")}</button>` : ""}<button class="btn plain" data-m="leave">${t("quit")}</button><p>${S.you == null ? "" : t("quitAsk")}</p><button class="btn blue" data-x>${t("close")}</button>`);
+const menu = () => modal("menu", `<h2>${t("table")} ${S.code}</h2><button class="btn gold" data-m="share">${t("share")}</button><button class="btn soft" data-m="rules">${t("rules")}</button><button class="btn soft" data-m="lang">${t("other")}</button>
+  ${S.host ? `<button class="btn soft" data-m="lobby">${t("endGame")}</button>` : ""}<button class="btn soft" data-m="leave">${t("quit")}</button><p>${S.you == null ? "" : t("quitAsk")}</p><button class="btn blue" data-x>${t("close")}</button>`);
 function result() {
   const r = S.result;
   const title = r.won ? `<h2 class="win">🏆 ${S.you == null ? t("won", { a: teamName(r.team) }) : t(ours(r.team) ? "weMatch" : "theyMatch")}</h2>` : `<h2>${S.you == null ? t("handWon", { a: teamName(r.team) }) : t(ours(r.team) ? "weWin" : "theyWin")}</h2>`;
   const a = r.before[r.team], b = r.after[r.team];
   const note = r.won ? "" : `<p style="text-align:center">${a === 14 && b === 14 ? t("aceMiss") : a === b || r.dropped === r.team ? "" : t("up", { n: b - a, a: rankName(a), b: rankName(b) })}${r.dropped == null ? "" : `<br>${t("dropped", { a: teamName(r.dropped) })}`}</p>`;
-  const rows = r.order.map((s, i) => `<div class="${s % 2 === base() % 2 ? "" : "t"}"><b>${TEXT[lang].places[i]}</b><span>${S.seats[s].avatar} ${who(s)}</span><span>${S.seats[s].ready ? "✓" : r.hands[s] ? t("left", { n: r.hands[s].length }) : ""}</span></div>`).join("");
+  const rows = r.order.map((s, i) => `<div class="${s % 2 === base() % 2 ? "" : "t"}"><b>${TEXT[lang].places[i]}</b><span class="face ${s % 2 === base() % 2 ? "us" : ""}">${avatarSvg(S.seats[s].avatar)}</span><span>${who(s)}</span><span>${S.seats[s].ready ? "✓" : r.hands[s] ? t("left", { n: r.hands[s].length }) : ""}</span></div>`).join("");
   const mine = S.you != null && S.seats[S.you];
-  const go = r.won ? (S.host ? `<button class="btn" data-m="lobby">${t("again")}</button>` : `<p>${t("waitLobby")}</p>`)
-    : !mine ? "" : mine.ready ? `<button class="btn" disabled>${t("waiting")}</button>` : `<button class="btn" data-m="ready">${t("next")}</button>`;
-  modal("result", `${title}${note}<div class="rank">${rows}</div><div class="row">${go}<button class="btn plain" data-x>${t("stay")}</button></div>`);
+  const go = r.won ? (S.host ? `<button class="btn gold" data-m="lobby">${t("again")}</button>` : `<p>${t("waitLobby")}</p>`)
+    : !mine ? "" : mine.ready ? `<button class="btn gold" disabled>${t("waiting")}</button>` : `<button class="btn gold" data-m="ready">${t("next")}</button>`;
+  modal("result", `${title}${note}<div class="rank">${rows}</div><div class="row">${go}<button class="btn soft" data-x>${t("stay")}</button></div>`);
   drawMid();
 }
 
@@ -557,10 +626,7 @@ function drawBubble(text, seat) {
   b.className = "bubble"; b.textContent = text;
   el.append(b);
 }
-function burst(word) {
-  const pts = [...Array(28)].map((_, i) => { const a = i * Math.PI / 14, r = i % 2 ? 58 : 96; return `${100 + r * Math.cos(a)},${100 + r * .72 * Math.sin(a)}`; }).join(" ");
-  flash(`<div class="boom"><svg viewBox="0 20 200 160"><polygon points="${pts}" fill="#ff8a1f"/><polygon points="${pts}" fill="#ffd84a" transform="translate(28 28) scale(.72)"/></svg><b>${word}</b></div>`, 1200);
-}
+const burst = (word) => flash(`<div class="boom">${blastSvg()}<b data-w="${word}">${word}</b></div>`, 1400);
 function flash(html, ms) {
   const d = document.createElement("div");
   d.innerHTML = html;
@@ -631,10 +697,10 @@ let U = 4;
 function resize() {
   const tb = $("table"), w = innerWidth, h = innerHeight, turned = !tb.hidden && w < h && w < 700 && navigator.maxTouchPoints > 0;
   const W = turned ? h : w, H = turned ? w : h;
-  U = Math.min(H / 100, W / 190);
+  U = Math.min(H / 100, W / 178);
   tb.style.width = W + "px"; tb.style.height = H + "px";
   tb.style.setProperty("--u", U + "px");
-  tb.style.setProperty("--hand", Math.min(H * .43, U * 52) + "px");
+  tb.style.setProperty("--hand", Math.min(H * .41, U * 50) + "px");
   tb.style.transform = turned ? `translateX(${w}px) rotate(90deg)` : "";
   tb.classList.toggle("turned", turned);
   document.body.classList.toggle("turned", turned);

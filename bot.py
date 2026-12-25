@@ -73,13 +73,13 @@ for _s in range(1, 14):
 
 @lru_cache(maxsize=60000)
 def _split(counts, level, wilds, first, depth):
-    """Best (cost, runs used) for these rank counts. Bombs are never broken."""
+    """Best (cost, runs used) for these rank counts."""
     best = (_leaf(counts, level, wilds), ())
     if depth == 0:
         return best
     for i in range(first, len(_RUNS)):
         _, top, ranks, each, cost = _RUNS[i]
-        if any(not each <= counts[r - 2] < 4 for r in ranks):
+        if any(counts[r - 2] < each for r in ranks):
             continue
         c = list(counts)
         for r in ranks:

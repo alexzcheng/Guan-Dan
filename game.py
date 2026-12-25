@@ -234,6 +234,13 @@ class Game:
             return []
         return [c.cards for c in bot.hints(self.hands[seat], self.level, self.current)]
 
+    def arrange(self, seat):
+        """The hand split into the combinations that go out in fewest turns."""
+        order = ("tube", "plate", "straight", "full", "triple", "pair", "single")
+        gs = bot.groups(self.hands[seat], self.level)
+        gs.sort(key=lambda g: (-g.tier, 0 if g.tier else order.index(g.type), -g.key))
+        return [dict(type=g.type, cards=g.cards) for g in gs]
+
     def flushes(self, seat):
         return [c.cards for c in straight_flushes(self.hands[seat], self.level)]
 

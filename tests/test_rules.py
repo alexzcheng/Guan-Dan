@@ -233,6 +233,48 @@ class Match(unittest.TestCase):
                 bad()
 
 
+class Arrange(unittest.TestCase):
+    def types(self, text, level=2):
+        g = game.Game(random.Random(0))
+        g.levels, g.declarer = [level, level], 0
+        g.hands[0] = cards(text)
+        out = g.arrange(0)
+        self.assertEqual(sorted(c for x in out for c in x["cards"]), sorted(g.hands[0]))
+        return [x["type"] for x in out]
+
+    def test_finds_straight_flush_first(self):
+        self.assertEqual(self.types("S5 S6 S7 S8 S9 D9 C9 DK CK"), ["sf", "pair", "pair"])
+
+    def test_straight_flush_with_wild(self):
+        self.assertEqual(self.types("H2 S6 S7 S8 S9 DK CK"), ["sf", "pair"])
+
+    def test_straight_and_full_house(self):
+        self.assertEqual(self.types("S3 D4 C5 S6 D7 SJ DJ CJ S9 D9"), ["straight", "full"])
+
+    def test_two_straight_flushes(self):
+        self.assertEqual(self.types("S3 S4 S5 S6 S7 D8 D9 DT DJ DQ CK"), ["sf", "sf", "single"])
+
+    def test_breaks_a_bomb_only_when_worth_it(self):
+        self.assertEqual(self.types("S5 D5 C5 H5 S6 D7 C8 S9 DK"), ["straight", "triple", "single"])
+        self.assertEqual(self.types("S5 D5 C5 H5 S6 D6 C7 D7"), ["bomb", "pair", "pair"])
+
+    def test_tube_and_plate(self):
+        self.assertEqual(self.types("S3 D3 S4 D4 S5 D5"), ["tube"])
+        self.assertEqual(self.types("S8 D8 C8 S9 D9 C9"), ["plate"])
+
+    def test_never_more_turns_than_plain_ranks(self):
+        """Arranging should need no more turns than leaving ranks as dealt."""
+        rng = random.Random(5)
+        for _ in range(200):
+            deck = list(range(108))
+            rng.shuffle(deck)
+            hand = deck[:27]
+            ranks = {}
+            for c in hand:
+                ranks[e.rank(c)] = ranks.get(e.rank(c), 0) + 1
+            self.assertLessEqual(len(bot.groups(hand, 2)), len(ranks) + 1)
+
+
 class Bots(unittest.TestCase):
     def test_full_matches_finish(self):
         for seed in range(4):
