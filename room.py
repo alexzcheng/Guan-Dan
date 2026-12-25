@@ -342,6 +342,7 @@ class Room:
                     continue
                 s["auto"] = True
             elif now < self.bot_at:
+                g.bot_think(seat)
                 continue
             g.bot_act(seat)
             self.flush()

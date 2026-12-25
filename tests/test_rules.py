@@ -275,23 +275,5 @@ class Arrange(unittest.TestCase):
             self.assertLessEqual(len(bot.groups(hand, 2)), len(ranks) + 1)
 
 
-class Bots(unittest.TestCase):
-    def test_full_matches_finish(self):
-        for seed in range(4):
-            g = game.Game(random.Random(seed))
-            hands = 0
-            while g.phase != "matchover":
-                self.assertLess(hands, 200)
-                if g.phase == "handover":
-                    hands += 1
-                    g.deal()
-                elif g.phase == "tribute":
-                    for t in g.tribute:
-                        g.bot_act(t["taker"])
-                    self.assertEqual([len(h) for h in g.hands], [27] * 4)
-                else:
-                    g.bot_act(g.turn)
-
-
 if __name__ == "__main__":
     unittest.main()

@@ -51,10 +51,27 @@ until you come back. Reopen the same link in the same browser to get your seat.
 | File | What it does |
 | --- | --- |
 | `engine.py` | Card combinations: recognise, compare, generate |
-| `bot.py` | The bot player and the Hint button |
+| `bot.py` | Splits a hand into the fewest turns, for Auto group and the Hint button |
+| `brain.py`, `brain.bin` | The bots: a small neural network that chooses their moves |
 | `game.py` | Dealing, tribute, tricks, levels |
 | `room.py` | Seats, timers, and what each player is allowed to see |
 | `server.py` | Web server |
 | `static/` | The page itself; `table.js` lights the felt and leather table on the GPU |
 | `static/*.webp` | Characters, props, hero picture and explosion, rendered from original 3D models |
 | `tools/art/` | The models and renderer behind those pictures: run `python3 tools/art/serve.py` |
+| `tools/bot/` | The simulator that trained the bots |
+
+## How the bots play
+
+The bots learned by playing millions of hands against themselves. They see only
+what a player at the table could know: their own cards, what has been played and
+how many cards each player has left. A move takes a few milliseconds.
+
+To train them again you need a C compiler. In `tools/bot/`:
+
+    cc -O3 -ffast-math -march=native -o train train.c -lpthread -lm
+    ./train weights.bin 60 6 0.001 0.02     # minutes, threads, learning rate, exploration
+    python3 export.py weights.bin ../../brain.bin
+
+`check.py` confirms that `brain.py` and the C code still agree. Each minute, `train` prints how
+often the network beats the first version of the bots, which followed fixed rules.

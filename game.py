@@ -5,6 +5,7 @@ Seats run 0..3 in playing order; 0 and 2 are partners, 1 and 3 are partners.
 import random
 
 import bot
+import brain
 from engine import BIG, is_wild, rank, readings, sort_hand, straight_flushes, value
 
 
@@ -49,8 +50,10 @@ class Game:
         self.owner = None
         self.table = [None] * 4         # what each seat shows this trick
         self.played = []
+        self.led = [None] * 4           # what each seat last opened a trick with
         self.tribute = None
         self.turn = None
+        self.idea = None                # a bot's move, worked out ahead of time
         self.emit("deal", hand=self.hand_no, level=self.level)
         if not prev:
             self.turn = self.rng.randrange(4)
@@ -150,6 +153,7 @@ class Game:
         combo = opts[0]
         if self.current is None:
             self.table = [None] * 4
+            self.led[seat] = None if combo.tier else combo.type
         for c in combo.cards:
             self.hands[seat].remove(c)
         self.played += combo.cards
@@ -174,6 +178,7 @@ class Game:
         self._advance()
 
     def _advance(self):
+        self.idea = None
         s = self.turn
         while True:
             s = (s + 1) % 4
@@ -244,6 +249,11 @@ class Game:
     def flushes(self, seat):
         return [c.cards for c in straight_flushes(self.hands[seat], self.level)]
 
+    def bot_think(self, seat):
+        """Work out the bot's move early, so that its pause is not made longer."""
+        if self.phase == "play" and self.turn == seat and self.idea is None:
+            self.idea = (brain.choose(self, seat),)
+
     def bot_act(self, seat):
         """Make the bot's move for this seat."""
         if self.phase == "tribute":
@@ -252,10 +262,8 @@ class Game:
                 self.give_back(seat, bot.choose_return(self.hands[seat], self.level, opts))
             return
         self._check_turn(seat)
-        n = [len(h) for h in self.hands]
-        counts = (n[(seat + 1) % 4], n[(seat + 2) % 4], n[(seat + 3) % 4])
-        move = bot.choose(self.hands[seat], self.level, self.current,
-                          self.owner is not None and self.owner % 2 == seat % 2, counts)
+        self.bot_think(seat)
+        move, = self.idea
         if move is None:
             self.pass_turn(seat)
         elif self.play(seat, move.cards, move.type):

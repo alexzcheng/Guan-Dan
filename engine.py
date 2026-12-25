@@ -18,14 +18,10 @@ HEART = 1
 Combo = namedtuple("Combo", "type key tier cards wild")
 
 
-def rank(c):
-    k = c % 54
-    return k // 4 + 2 if k < 52 else (SMALL if k == 52 else BIG)
-
-
-def suit(c):
-    k = c % 54
-    return k % 4 if k < 52 else None
+_RANK = [k // 4 + 2 if k < 52 else SMALL if k == 52 else BIG for k in range(54)] * 2
+_SUIT = [k % 4 if k < 52 else None for k in range(54)] * 2
+rank = _RANK.__getitem__                # looked up millions of times by the bots
+suit = _SUIT.__getitem__
 
 
 def value_of_rank(r, level):
@@ -37,8 +33,7 @@ def value(c, level):
 
 
 def is_wild(c, level):
-    k = c % 54
-    return k < 52 and k % 4 == HEART and k // 4 + 2 == level
+    return _RANK[c] == level and _SUIT[c] == HEART
 
 
 def sort_hand(cards, level):
@@ -176,6 +171,8 @@ def readings(cards, level, current=None):
 
 
 # ---------------------------------------------------------------- generation
+_RUN5 = [0] + [sum(1 << r for r in _seq_ranks(s, 5)) for s in range(1, 11)]
+
 
 def straight_flushes(hand, level):
     """Every straight flush in the hand; those using fewer wilds come first."""
@@ -184,19 +181,29 @@ def straight_flushes(hand, level):
     for c in rest:
         if rank(c) < SMALL:
             by.setdefault((suit(c), rank(c)), c)
+    held = [0] * 4                      # one bit per rank, for each suit
+    for s, r in by:
+        held[s] |= 1 << r
     out, seen = [], set()
     for s in range(4):
         for start in range(10, 0, -1):
-            rs = _seq_ranks(start, 5)
-            missing = sum((s, r) not in by for r in rs)
-            if missing > len(wild):
+            have = held[s] & _RUN5[start]
+            missing = 5 - bin(have).count("1")
+            if missing > len(wild) or have in seen:
                 continue
-            # A wild at the low end reads better at the high end, so let
-            # classify pick the reading and skip repeats of the same cards.
-            cards = [by[s, r] for r in rs if (s, r) in by] + wild[:missing]
-            if frozenset(cards) not in seen:
-                seen.add(frozenset(cards))
-                out.append(classify(cards, level)[0])
+            # A wild at the low end reads better at the high end, so take the
+            # highest run with these cards and skip repeats of them.
+            seen.add(have)
+            top = next(t for t in range(10, 0, -1) if not have & ~_RUN5[t])
+            spare, cards, mapping = list(wild[:missing]), [], {}
+            for r in _seq_ranks(top, 5):
+                if have >> r & 1:
+                    cards.append(by[s, r])
+                else:
+                    cards.append(spare.pop())
+                    mapping[cards[-1]] = (r, s)
+            out.append(Combo("sf", top + 4, SF_TIER, cards, mapping))
+        seen.clear()
     out.sort(key=lambda c: (len(c.wild), -c.key))
     return out
 

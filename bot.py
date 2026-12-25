@@ -1,8 +1,7 @@
-"""Heuristic Guan Dan player.
+"""Planning a hand: how to split it so that few turns are needed to go out.
 
-The bot splits its hand into combinations so that few turns are needed to go
-out, then judges each legal move by how much it improves that plan, adjusted
-for who is winning the trick and how close everyone is to finishing.
+Auto group and Hint use the plan directly. The bots feed it to brain.py, which
+judges their moves.
 """
 from functools import lru_cache
 
@@ -79,15 +78,17 @@ def _split(counts, level, wilds, first, depth):
         return best
     for i in range(first, len(_RUNS)):
         _, top, ranks, each, cost = _RUNS[i]
-        if any(counts[r - 2] < each for r in ranks):
-            continue
-        c = list(counts)
         for r in ranks:
-            c[r - 2] -= each
-        sub = _split(tuple(c), level, wilds, i, depth - 1)
-        total = sub[0] + cost - .02 * max(0, top - 10)
-        if total < best[0] - 1e-9:
-            best = (total, (i,) + sub[1])
+            if counts[r - 2] < each:
+                break
+        else:
+            c = list(counts)
+            for r in ranks:
+                c[r - 2] -= each
+            sub = _split(tuple(c), level, wilds, i, depth - 1)
+            total = sub[0] + cost - .02 * max(0, top - 10)
+            if total < best[0] - 1e-9:
+                best = (total, (i,) + sub[1])
     return best
 
 
@@ -184,89 +185,14 @@ def groups(hand, level):
     return out
 
 
-def _weight(combo):
-    """Rough strength of a non-bomb combo on a 2..17 scale."""
-    return combo.key
+@lru_cache(maxsize=20000)
+def _outline(hand, level):
+    return hand_cost(hand, level), [(g.type, g.key, len(g.cards)) for g in groups(hand, level)]
 
 
-def choose(hand, level, current, owner_is_partner, counts, partner_out=False):
-    """Pick a move. Returns a Combo, or None to pass.
-
-    counts: cards left for (next opponent, partner, previous opponent); 0 = out.
-    """
-    whole = classify(hand, level)
-    for c in whole:
-        if current is None or c.tier > current.tier or \
-                (c.type == current.type and c.tier == current.tier and c.key > current.key):
-            return c
-    nxt, partner, prev = counts
-    foes = [n for n in (nxt, prev) if n]
-    danger = min(foes) if foes else 27
-    if current is None:
-        return _lead(hand, level, partner, foes, danger)
-
-    base = hand_cost(hand, level)
-    best, best_score = None, 0.0
-    for m in generate(hand, level, current):
-        if owner_is_partner and m.tier:
-            continue
-        left = [c for c in hand if c not in m.cards]
-        after = hand_cost(left, level)
-        score = base - after + .15
-        turns = len(groups(left, level)) if len(left) <= 12 else 9
-        if turns <= 1:
-            score += 2.0
-        elif turns == 2:
-            score += .5
-        if owner_is_partner:
-            score -= .55 + .05 * max(0, _weight(current) - 9)
-            if partner <= 6:
-                score -= .8
-            if nxt and nxt <= 3 and current.key < 12 and m.key >= 14:
-                score += .9             # block the next opponent
-        else:
-            if danger <= 2:
-                score += 1.6
-            elif danger <= 5:
-                score += .9
-            elif danger <= 10:
-                score += .4
-            if m.tier and danger > 10:
-                score -= .25 if current.tier or _weight(current) >= 14 else .5
-        if m.tier:                      # smallest bomb that does the job
-            score -= .03 * m.tier
-        else:
-            score -= .01 * m.key
-        if score > best_score:
-            best, best_score = m, score
-    return best
-
-
-def _lead(hand, level, partner, foes, danger):
-    gs = groups(hand, level)
-    plain = [g for g in gs if not g.tier]
-    bombs = sorted((g for g in gs if g.tier), key=lambda g: (g.tier, g.key))
-    if not plain:
-        return bombs[0]
-    if len(plain) == 1 and bombs:
-        return bombs[-1]                # bomb first, then go out
-
-    def score(g):
-        n = len(g.cards)
-        s = _weight(g) - .7 * n
-        if n in foes:                   # an opponent could go out on this
-            s += 14 - 1.5 * _weight(g) if _weight(g) < 15 else 0
-            s += 12
-        elif danger <= 4 and n > danger:
-            s -= 5
-        if partner == n and danger > 2:
-            s -= 6 + (_weight(g) < 10)
-        return s
-    pick = min(plain, key=score)
-    if danger == 1 and pick.type == "single":
-        # Only singles left to lead: play the highest one.
-        return max((g for g in plain if g.type == "single"), key=lambda g: g.key)
-    return pick
+def outline(hand, level):
+    """(cost, [(type, key, cards) of each planned group]), remembered between turns."""
+    return _outline(tuple(hand), level)
 
 
 def choose_return(hand, level, options):
@@ -279,7 +205,7 @@ def hints(hand, level, current):
     """Suggested moves for a human, most natural first."""
     if current is None:
         gs = groups(hand, level)
-        return sorted(gs, key=lambda g: (g.tier, _weight(g) - .7 * len(g.cards)))
+        return sorted(gs, key=lambda g: (g.tier, g.key - .7 * len(g.cards)))
     base = hand_cost(hand, level)
     scored = []
     for m in generate(hand, level, current):
