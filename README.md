@@ -4,7 +4,7 @@ A browser version of the four-player card game Guan Dan. One person creates a
 table and shares the link. Bots fill any empty seat, so it works with one, two,
 three or four people.
 
-The table is inspired by the DaGuanDan mini program: your hand is stacked in
+Your hand is stacked in
 columns by rank, you swipe to select, and phones held upright show the table
 sideways. **Auto group** sorts your hand into the best straight flushes, bombs,
 straights and full houses. The interface is in English and Chinese.
