@@ -55,4 +55,6 @@ until you come back. Reopen the same link in the same browser to get your seat.
 | `game.py` | Dealing, tribute, tricks, levels |
 | `room.py` | Seats, timers, and what each player is allowed to see |
 | `server.py` | Web server |
-| `static/` | The page itself; `art.js` draws the suits, jokers and avatars |
+| `static/` | The page itself; `table.js` lights the felt and leather table on the GPU |
+| `static/*.webp` | Characters, props, hero picture and explosion, rendered from original 3D models |
+| `tools/art/` | The models and renderer behind those pictures: run `python3 tools/art/serve.py` |

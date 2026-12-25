@@ -71,7 +71,7 @@ const rankName = (r) => ({ 11: "J", 12: "Q", 13: "K", 14: "A" }[r] || String(r))
 const isWild = (c) => suitOf(c) === 1 && rankOf(c) === S?.level;
 function cardHtml(c, as, attrs = "") {
   const r = rankOf(c), s = suitOf(c);
-  if (r > 15) return `<div class="card jk ${r === 17 ? "r" : ""}" ${attrs}><b>JOKER</b><svg class="pip big"><use href="#jester"/></svg></div>`;
+  if (r > 15) return `<div class="card jk ${r === 17 ? "r" : ""}" ${attrs}><b>JOKER</b>${prop(0, "big")}</div>`;
   const wild = isWild(c), lvl = r === S?.level;
   return `<div class="card ${s & 1 ? "r" : ""} ${wild ? "wild" : ""} ${r === 10 ? "ten" : ""}" ${attrs}><b>${rankName(r)}</b>${ART.suit(s, "small")}${ART.suit(s, "big")}
     ${lvl ? `<span class="lv-tag"><i>${t("lvTag")}</i></span>` : ""}${as ? `<span class="as">${rankName(as)}</span>` : ""}</div>`;
@@ -87,7 +87,7 @@ let room = null, stream = null, lastEvent = null, clockEnd = 0;
 let selected = new Set(), stacks = [], arranged = store.get("arranged", "0") === "1", arranging = false, handNo = null, moves = null, moveAt = 0, movesFor = "";
 let resultSeen = 0, showCounter = store.get("counter", "0") === "1", soundOn = store.get("sound", "1") === "1";
 let myName = store.get("name", ""), myAvatar = store.get("avatar", "🥚"), busy = false;
-const AVATARS = ["🥚", "🐼", "🦊", "🐯", "🐰", "🐵", "🐲", "🐱", "🐶", "🐸", "🦁", "🐷"];
+const AVATARS = Object.keys(FACES);
 let token = store.get("token", "");
 if (!/^[\w-]{16,64}$/.test(token)) {
   token = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -151,6 +151,10 @@ function exit() {
   closeModal();
   home();
 }
+function leave() {                  // close the stream first, or its end looks like a lost connection
+  stream?.close(); stream = null;
+  return act("leave").then(exit);
+}
 setInterval(() => { if (room) post("/api/ping", {}).catch(() => {}); }, 60000);
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden && room && stream?.readyState === EventSource.CLOSED) rejoin();
@@ -171,12 +175,15 @@ function receive(v) {
     try { const k = JSON.parse(store.get("stacks", "null")); stacks = k && k.key === room + handNo && k.stacks.every((g) => g.cards) ? k.stacks : []; } catch { stacks = []; }
     if ($("modal").dataset.kind === "result") closeModal();
   }
-  show("table");
-  draw();
-  if (arranged && stale()) arrange();
-  const fresh = lastEvent === null ? [] : v.events.filter((e) => e.id > lastEvent);
+  const fresh = lastEvent === null ? [] : v.events.filter((e) => e.id > lastEvent), dealt = fresh.some((e) => e.kind === "deal");
   lastEvent = v.events.at(-1)?.id ?? 0;
-  fresh.forEach(effect);
+  show("table");
+  moving = !still.matches && !!fresh.length && !document.hidden;
+  draw();
+  if (dealt && moving) dealOut();
+  moving = false;
+  if (arranged && stale()) arrange();
+  fresh.forEach((e) => (dealt && e.kind !== "deal" ? setTimeout(effect, still.matches ? 0 : 1500, e) : effect(e)));
   if (v.phase === "play" && v.turn === v.you && (!before || before.turn !== v.turn || before.phase !== "play")) sfx("turn");
   if (v.result && resultSeen !== v.hand_no) {
     resultSeen = v.hand_no;
@@ -185,22 +192,22 @@ function receive(v) {
 }
 
 /* --------------------------------------------------------- home and lobby */
-function show(id) {
+function show(id) {                 // resizing redraws the hand, so only when the screen changes
+  if (!$(id).hidden) return;
   for (const s of ["home", "lobby", "table"]) $(s).hidden = s !== id;
   resize();
 }
 function home() {
   const code = (new URLSearchParams(location.search).get("room") || "").toUpperCase().slice(0, 4);
-  const fan = [12 + 54, 48, 9 + 40, 53, 34].map((c, i) => `<div style="--i:${i - 2}">${cardHtml(c)}</div>`).join("");
   $("home").innerHTML = `
-    <div class="hero"><div class="fan">${fan}</div>${logoSvg()}<p>${t("tag")}</p></div>
+    <div class="hero"><img class="cast" src="/hero.webp" width="900" height="580" alt="">${logoSvg()}<p>${t("tag")}</p></div>
     <form class="panel" id="hello">
-      <div class="who"><button type="button" class="face us" data-faces aria-label="Avatar">${avatarSvg(myAvatar)}</button>
+      <div class="who"><button type="button" class="face us" data-faces aria-label="Avatar">${avatarHtml(myAvatar)}</button>
         <label>${t("name")}<input id="nm" maxlength="14" autocomplete="nickname" value="${esc(myName)}" required></label></div>
-      <div class="avatars" id="faces" ${myName ? "hidden" : ""}>${AVATARS.map((a) => `<button type="button" class="face" data-av="${a}" aria-pressed="${a === myAvatar}">${avatarSvg(a)}</button>`).join("")}</div>
+      <div class="avatars" id="faces" ${myName ? "hidden" : ""}>${AVATARS.map((a) => `<button type="button" class="face" data-av="${a}" aria-label="${a}" aria-pressed="${a === myAvatar}">${avatarHtml(a)}</button>`).join("")}</div>
       ${code ? `<button class="btn gold wide" data-go="link">${t("joinTable")} ${esc(code)}</button>` : ""}
-      <div class="tiles"><button class="tile orange" data-go="create"><b>${t("friends")}</b><span>${t("friendsD")}</span>${ART.suit(1)}</button>
-        <button class="tile blue" data-go="practice"><b>${t("practice")}</b><span>${t("practiceD")}</span>${ART.suit(0)}</button></div>
+      <div class="tiles"><button class="tile orange" data-go="create"><b>${t("friends")}</b><span>${t("friendsD")}</span><i class="duo">${avatarHtml("🐰")}${avatarHtml("🦊")}</i></button>
+        <button class="tile blue" data-go="practice"><b>${t("practice")}</b><span>${t("practiceD")}</span>${prop(1, "cup")}</button></div>
       ${code ? "" : `<div class="join"><input id="cd" maxlength="4" placeholder="${t("joinD")}" aria-label="${t("code")}" autocapitalize="characters" autocomplete="off"><button class="btn gold" data-go="code">${t("join")}</button></div>`}
       <div class="links"><button type="button" data-rules>${t("rules")}</button><button type="button" data-lang>${t("other")}</button></div>
     </form>`;
@@ -211,7 +218,7 @@ function home() {
     if (b.dataset.av) {
       myAvatar = b.dataset.av;
       document.querySelectorAll("[data-av]").forEach((x) => x.setAttribute("aria-pressed", x === b));
-      document.querySelector("[data-faces]").innerHTML = avatarSvg(myAvatar);
+      document.querySelector("[data-faces]").innerHTML = avatarHtml(myAvatar);
     } else if ("faces" in b.dataset) { $("faces").hidden = !$("faces").hidden;
     } else if ("rules" in b.dataset) rules();
     else if ("lang" in b.dataset) { myName = $("nm").value; switchLang(); }
@@ -243,10 +250,14 @@ function switchLang() {
   document.documentElement.lang = lang;
   if (!S) home(); else if (S.phase === "lobby") lobby(); else { for (const k in drawn) delete drawn[k]; draw(); }
 }
+function paintLobby() {
+  const mini = $("lobby").querySelector(".mini-felt"), mw = mini.clientWidth, mh = mini.clientHeight, mu = mh / 50;
+  mini.classList.toggle("lit", paintTable(mini, { w: mw, h: mh, u: mu, centre: [mw / mu / 2, 22], axes: [mw / mu / 2 - 9, 14], lamp: [mw / mu / 2, 16], rail: 5.5, oval: 1 }));
+}
 function lobby() {
   const host = S.seats.find((s) => s?.host)?.name || "";
   const seat = (s, i) => {
-    const face = s ? `<div class="face ${i % 2 ? "" : "us"} ${s.online ? "" : "off"}">${avatarSvg(s.avatar)}${s.host ? '<span class="crown">♛</span>' : ""}</div><div class="name">${esc(s.name)}</div>`
+    const face = s ? `<div class="face ${i % 2 ? "" : "us"} ${s.online ? "" : "off"}">${avatarHtml(s.avatar)}${s.host ? '<span class="crown">♛</span>' : ""}</div><div class="name">${esc(s.name)}</div>`
       : `<button class="face empty ${i % 2 ? "" : "us"}" data-act="sit" data-seat="${i}" aria-label="${t("sit")}">+</button>`;
     const b = [];
     if (i !== S.you && (!s || s.bot)) b.push(`<button class="chip" data-act="sit" data-seat="${i}">${t("sit")}</button>`);
@@ -257,12 +268,13 @@ function lobby() {
   const full = S.seats.every(Boolean);
   $("lobby").innerHTML = `
     <div class="code"><small>${t("table")}</small><b>${S.code}</b><button class="btn gold" data-share>${t("share")}</button></div>
-    <div class="square"><div class="mini-felt"></div>${S.seats.map(seat).join("")}</div>
+    <div class="square"><canvas class="mini-felt"></canvas>${S.seats.map(seat).join("")}</div>
     <div class="panel bar"><small>${t("partners")}${S.watching.length ? ` · ${t("watching")}: ${S.watching.map(esc).join(", ")}` : ""}</small>
     ${S.host ? `<div class="row"><label>${t("timer")} <select id="tm">${[0, 20, 30, 60].map((n) => `<option value="${n}" ${n === S.timer ? "selected" : ""}>${n ? t("sec", { n }) : t("off")}</option>`).join("")}</select></label>
       ${full ? "" : `<button class="btn blue" data-act="fill">${t("fill")}</button>`}<button class="btn gold" data-act="start" ${full ? "" : "disabled"}>${t("start")}</button></div>` : `<div>${t("waitHost", { n: esc(host) })}</div>`}
     <div class="links"><button data-rules>${t("rules")}</button><button data-lang>${t("other")}</button><button data-leave>${t("leave")}</button></div></div>`;
   show("lobby");
+  paintLobby();
   if ($("tm")) $("tm").onchange = (e) => act("timer", { value: +e.target.value });
   $("lobby").onclick = (e) => {
     const d = e.target.closest("button")?.dataset;
@@ -271,7 +283,7 @@ function lobby() {
     else if ("share" in d) share();
     else if ("rules" in d) rules();
     else if ("lang" in d) switchLang();
-    else if ("leave" in d) act("leave").then(exit);
+    else if ("leave" in d) leave();
   };
 }
 async function share() {
@@ -311,7 +323,8 @@ function waitingOn(i) {
 function seatHtml(i) {
   const s = S.seats[i], p = pos(i), turn = waitingOn(i), us = i % 2 === base() % 2;
   const role = S.you == null ? "" : `<span class="role">${p === 0 ? "" : t(us ? "partner" : "rival")}</span>`;
-  return `<div class="seat p${p} ${turn ? "turn" : ""}" data-s="${i}"><div class="face ${us ? "us" : ""} ${s.online ? "" : "off"}">${avatarSvg(s.avatar)}${p ? role : ""}
+  const n = Math.min(s.count || 7, 7), held = p && !s.place ? `<div class="held">${[...Array(n)].map((_, k) => `<i class="back" style="rotate:${(k - (n - 1) / 2) * 13}deg"></i>`).join("")}</div>` : "";
+  return `<div class="seat p${p} ${turn ? "turn" : ""}" data-s="${i}">${held}<div class="face ${us ? "us" : ""} ${s.online ? "" : "off"}">${avatarHtml(s.avatar)}${p ? role : ""}
     ${s.auto ? '<span class="robot">AUTO</span>' : ""}</div>
     <div class="plate"><span class="name">${esc(s.name)}</span>${s.place ? `<span class="badge place${s.place}">${TEXT[lang].places[s.place - 1]}</span>` : s.count && s.count <= 10 && p ? `<span class="left">${t("left", { n: s.count })}</span>` : ""}</div></div>`;
 }
@@ -337,7 +350,54 @@ function drawCounter() {
   const label = (r) => (r === 17 ? '<span class="hot">★</span>' : r === 16 ? "☆" : rankName(r));
   put("counter", `<table><tr>${ranks.map((r) => `<td>${label(r)}</td>`).join("")}</tr><tr>${ranks.map((r) => `<td class="${n(r) === 0 ? "zero" : n(r) >= 4 ? "hot" : ""}">${n(r)}</td>`).join("")}</tr></table>`);
 }
-const playKey = {}, CLOCK = '<span class="clock"></span>';
+
+/* -------------------------------------------------------- cards in motion */
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+let moving = false;                 // true while drawing a change that should be animated
+/* Middle of an element in the table's own coordinates, also when it is turned. */
+function spot(el) {
+  const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+  return $("table").classList.contains("turned") ? [y, innerWidth - x] : [x, y];
+}
+const deck = () => [$("table").clientWidth / 2, $("table").clientHeight * .34];
+const seatSpot = (p) => { const el = document.querySelector(p ? `.seat.p${p} .face` : "#mid .seat .face"); return el ? spot(el) : deck(); };
+const THROW = "cubic-bezier(.16, .8, .3, 1)";
+/* Throw a card from a point to where it now lies. `at` is its own translate. */
+function fly(el, from, { at = [0, 0], delay = 0, ms = 380, turn = 0, size = 1, high = 3 } = {}) {
+  const [x, y] = spot(el);
+  el.animate([{ translate: `${at[0] + from[0] - x}px ${at[1] + from[1] - y}px`, rotate: turn + "deg", scale: String(size), boxShadow: `0 ${U * high}px ${U * high * 1.2}px rgba(0, 0, 0, .3)` }],
+    { duration: ms, delay, easing: THROW, fill: "backwards" });
+}
+/* A loose card that travels between two points and disappears. */
+function send(html, from, to, { delay = 0, ms = 420, turn = 0, size = 1 } = {}) {
+  const d = document.createElement("div");
+  d.innerHTML = html;
+  const n = d.firstChild;
+  n.classList.add("loose");
+  $("fx").append(n);
+  const w = n.offsetWidth / 2, h = n.offsetHeight / 2, at = ([x, y]) => `${x - w}px ${y - h}px`;
+  n.animate([{ translate: at(from), rotate: "0deg", scale: String(size) }, { translate: at(to), rotate: turn + "deg", scale: String(size), opacity: 1, offset: .92 }, { translate: at(to), rotate: turn + "deg", scale: String(size * .8), opacity: 0 }],
+    { duration: ms, delay, easing: "cubic-bezier(.3, .6, .3, 1)", fill: "both" });
+  setTimeout(() => n.remove(), delay + ms + 40);       // a timer, so a paused screen leaves nothing behind
+}
+const BACK = '<div class="card"><i class="back"></i></div>';
+function dealOut() {
+  const from = deck(), step = 34, cards = [...document.querySelectorAll("#hand .card")];
+  const pile = document.createElement("div");
+  pile.className = "pile"; pile.innerHTML = BACK.repeat(6);
+  $("fx").append(pile);
+  pile.animate([{ opacity: 0, scale: ".8" }, { opacity: 1, scale: "1", offset: .08 }, { opacity: 1, offset: .9 }, { opacity: 0 }], { duration: step * 27 + 260, fill: "both" });
+  setTimeout(() => pile.remove(), step * 27 + 300);
+  cards.forEach((x, i) => {
+    const back = document.createElement("i"), [ax, ay = 0] = x.style.translate.split(" ").map(parseFloat), at = [ax, ay], land = 160 + i * step + 380;
+    back.className = "back"; x.append(back);
+    fly(x, from, { at, delay: 160 + i * step, ms: 400, turn: -50 + (i * 37) % 60, size: .72, high: 5 });
+    setTimeout(() => { x.animate([{ scale: "1 1" }, { scale: ".02 1" }, { scale: "1 1" }], { duration: 230 }); setTimeout(() => back.remove(), 115); }, land);
+  });
+  for (let p = 1; p < 4; p++) for (let i = 0; i < 9; i++) send(BACK, from, seatSpot(p), { delay: 170 + (i * 3 + p) * step, turn: 90 + (i * 53) % 90, size: .8 });
+}
+
+const playKey = {}, CLOCK = `<span class="clock">${prop(2)}<b></b></span>`;
 function drawPlays() {
   const mineHidden = S.phase === "play" && S.turn === S.you;
   for (let p = 0; p < 4; p++) {
@@ -348,9 +408,22 @@ function drawPlays() {
     const key = wait ? (clock ? "clock" : "dots") : !x || S.phase === "tribute" || (p === 0 && mineHidden) ? "" : JSON.stringify([x, S.level, lang]);
     if (playKey[p] === key) continue;
     playKey[p] = key;
+    if (moving && el.querySelector(".card")) {           // the old trick slides away
+      const g = el.cloneNode(true);
+      $("plays").append(g);
+      g.animate([{ opacity: 1 }, { opacity: 0, scale: ".9" }], { duration: 240, fill: "forwards" });
+      setTimeout(() => g.remove(), 260);
+    }
     el.innerHTML = !key ? "" : wait ? (clock ? CLOCK : '<span class="dots"><i></i><i></i><i></i></span>') : x === "pass" ? `<span class="passed">${t("passed")}</span>` : x.cards.map((c) => cardHtml(c, x.wild[c])).join("");
     el.classList.toggle("many", el.children.length > 6);
-    el.firstChild && [...el.children].forEach((c) => c.classList.add("in"));
+    [...el.children].forEach((n, i) => {
+      if (!n.matches(".card")) return n.classList.add("in");
+      const c = x.cards[i];
+      n.style.rotate = ((c * 37 + S.hand_no * 11) % 9 - 4) * .6 + "deg";
+      if (!moving) return;
+      const mine = p === 0 && document.querySelector(`#hand [data-c="${c}"]`);
+      fly(n, mine ? spot(mine) : seatSpot(p), { delay: i * 22, ms: 360, turn: p === 0 ? 0 : (p === 2 ? 60 : p === 1 ? 110 : -110) + i * 7, size: mine ? 1.25 : .7, high: 6 });
+    });
   }
 }
 function drawCentre() {
@@ -444,11 +517,11 @@ function drawHand() {
       if (!tag) g?.remove();
       else {
         if (!g) { g = document.createElement("span"); x.append(g); }
-        g.className = "tag" + (col.tag ? "" : " hot"); g.textContent = tag;
+        g.className = "tag" + (col.tag ? "" : " hot") + (lang === "en" && tag.length > 6 ? " long" : ""); g.textContent = tag;
       }
       x.style.setProperty("--cw", cw + "px");
       x.style.zIndex = ++z;
-      x.style.transform = `translate(${x0 + i * step}px, ${bottom - dy * (col.cards.length - 1 - j)}px)`;
+      x.style.translate = `${x0 + i * step}px ${bottom - dy * (col.cards.length - 1 - j)}px`;
       x.classList.toggle("on", selected.has(c));
       x.classList.toggle("no", S.phase === "tribute" && !!S.returns?.length && !S.returns.includes(c));
     });
@@ -589,7 +662,7 @@ $("modal").onclick = (e) => {
   if (d.m === "rules") rules();
   if (d.m === "lang") { closeModal(); switchLang(); }
   if (d.m === "share") share();
-  if (d.m === "leave") act("leave").then(exit);
+  if (d.m === "leave") leave();
 };
 const rules = () => modal("rules", `<h2>${t("rules")}</h2>${RULES[lang]}<button class="btn gold" data-x>${t("close")}</button>`);
 function chat() {
@@ -606,10 +679,10 @@ const menu = () => modal("menu", `<h2>${t("table")} ${S.code}</h2><button class=
   ${S.host ? `<button class="btn soft" data-m="lobby">${t("endGame")}</button>` : ""}<button class="btn soft" data-m="leave">${t("quit")}</button><p>${S.you == null ? "" : t("quitAsk")}</p><button class="btn blue" data-x>${t("close")}</button>`);
 function result() {
   const r = S.result;
-  const title = r.won ? `<h2 class="win">🏆 ${S.you == null ? t("won", { a: teamName(r.team) }) : t(ours(r.team) ? "weMatch" : "theyMatch")}</h2>` : `<h2>${S.you == null ? t("handWon", { a: teamName(r.team) }) : t(ours(r.team) ? "weWin" : "theyWin")}</h2>`;
+  const title = r.won ? `${prop(1, "prize")}<h2 class="win">${S.you == null ? t("won", { a: teamName(r.team) }) : t(ours(r.team) ? "weMatch" : "theyMatch")}</h2>` : `<h2>${S.you == null ? t("handWon", { a: teamName(r.team) }) : t(ours(r.team) ? "weWin" : "theyWin")}</h2>`;
   const a = r.before[r.team], b = r.after[r.team];
   const note = r.won ? "" : `<p style="text-align:center">${a === 14 && b === 14 ? t("aceMiss") : a === b || r.dropped === r.team ? "" : t("up", { n: b - a, a: rankName(a), b: rankName(b) })}${r.dropped == null ? "" : `<br>${t("dropped", { a: teamName(r.dropped) })}`}</p>`;
-  const rows = r.order.map((s, i) => `<div class="${s % 2 === base() % 2 ? "" : "t"}"><b>${TEXT[lang].places[i]}</b><span class="face ${s % 2 === base() % 2 ? "us" : ""}">${avatarSvg(S.seats[s].avatar)}</span><span>${who(s)}</span><span>${S.seats[s].ready ? "✓" : r.hands[s] ? t("left", { n: r.hands[s].length }) : ""}</span></div>`).join("");
+  const rows = r.order.map((s, i) => `<div class="${s % 2 === base() % 2 ? "" : "t"}"><b>${TEXT[lang].places[i]}</b><span class="face ${s % 2 === base() % 2 ? "us" : ""}">${avatarHtml(S.seats[s].avatar)}</span><span>${who(s)}</span><span>${S.seats[s].ready ? "✓" : r.hands[s] ? t("left", { n: r.hands[s].length }) : ""}</span></div>`).join("");
   const mine = S.you != null && S.seats[S.you];
   const go = r.won ? (S.host ? `<button class="btn gold" data-m="lobby">${t("again")}</button>` : `<p>${t("waitLobby")}</p>`)
     : !mine ? "" : mine.ready ? `<button class="btn gold" disabled>${t("waiting")}</button>` : `<button class="btn gold" data-m="ready">${t("next")}</button>`;
@@ -626,7 +699,14 @@ function drawBubble(text, seat) {
   b.className = "bubble"; b.textContent = text;
   el.append(b);
 }
-const burst = (word) => flash(`<div class="boom">${blastSvg()}<b data-w="${word}">${word}</b></div>`, 1400);
+const burst = (word) => flash(`<div class="boom"><i class="flare"></i><i class="ring"></i><i class="blast"></i><b data-w="${word}">${word}</b></div>`, 1500);
+function riches() {                 // a won match rains coins, in front of the result
+  const d = document.createElement("div");
+  d.className = "riches";
+  d.innerHTML = [...Array(28)].map((_, i) => `<i class="prop" style="background-position:100% 0;left:${(i * 37) % 97}%;width:${5 + (i * 7) % 6}vmin;animation-delay:${(i * 113) % 1500}ms"></i>`).join("");
+  document.body.append(d);
+  setTimeout(() => d.remove(), 4200);
+}
 function flash(html, ms) {
   const d = document.createElement("div");
   d.innerHTML = html;
@@ -638,10 +718,11 @@ const note = (s) => flash(`<div class="note">${s}</div>`, 1900);
 function effect(e) {
   if (e.kind === "play") {
     const big = { bomb: "bomb", sf: "sfx", jokers: "jokers" }[e.type];
-    if (big) {
+    if (big) setTimeout(() => {
       burst(t(big)); sfx("bomb");
-      $("table").classList.add("shake"); setTimeout(() => $("table").classList.remove("shake"), 450);
-    } else sfx("play");
+      $("table").classList.add("shake"); setTimeout(() => $("table").classList.remove("shake"), 500);
+    }, still.matches ? 0 : 260);
+    else sfx("play");
   }
   if (e.kind === "pass") sfx("pass");
   if (e.kind === "finish") { note(`${who(e.seat)}: ${TEXT[lang].places[e.place - 1]}`); sfx("finish"); }
@@ -650,6 +731,8 @@ function effect(e) {
   if (e.kind === "resist") note(t("resist"));
   if (e.kind === "takeover") note(t("takeover", { a: who(e.seat) }));
   if (e.kind === "deal") sfx("deal");
+  if ((e.kind === "tribute" || e.kind === "giveback") && !still.matches) { send(cardHtml(e.card), seatSpot(pos(e.from)), seatSpot(pos(e.to)), { ms: 900, turn: 360, size: 1.2 }); sfx("play"); }
+  if (e.kind === "handover" && e.won && (S.you == null || ours(e.team)) && !still.matches) setTimeout(riches, 900);
   if (e.kind === "chat") {
     const text = e.text ?? TEXT[lang].phrases[e.phrase];
     if (e.seat == null) return toast(`${e.name}: ${text}`);
@@ -680,7 +763,7 @@ function sfx(kind) {
     };
     ({
       tap: () => noise(0, .03, .15, 3000), play: () => noise(0, .09, .4, 2200), pass: () => tone(260, 0, .12, .06, "sine", 190),
-      deal: () => { for (let i = 0; i < 9; i++) noise(i * .07, .05, .2, 2600); }, turn: () => { tone(660, 0, .14); tone(880, .11, .2); },
+      deal: () => { for (let i = 0; i < 27; i++) noise(.16 + i * .034, .035, .13, 2400 + (i * 317) % 900); }, turn: () => { tone(660, 0, .14); tone(880, .11, .2); },
       bomb: () => { noise(0, .7, .9, 700); tone(130, 0, .5, .4, "triangle", 38); }, finish: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .09, .22)),
     })[kind]();
   } catch { /* no audio available */ }
@@ -688,7 +771,7 @@ function sfx(kind) {
 function tickClock() {
   if (!S || S.left == null) return;
   const n = Math.max(0, Math.min(S.timer, Math.ceil((clockEnd - Date.now()) / 1000)));
-  document.querySelectorAll(".clock").forEach((c) => { c.textContent = n; c.classList.toggle("low", n <= 5); });
+  document.querySelectorAll(".clock").forEach((c) => { c.lastChild.textContent = n; c.classList.toggle("low", n <= 5); });
 }
 setInterval(tickClock, 250);
 
@@ -704,9 +787,19 @@ function resize() {
   tb.style.transform = turned ? `translateX(${w}px) rotate(90deg)` : "";
   tb.classList.toggle("turned", turned);
   document.body.classList.toggle("turned", turned);
-  if (!tb.hidden && S?.hand) drawHand();
+  if (!$("lobby").hidden && S) paintLobby();
+  if (tb.hidden) return;
+  const cloth = $("cloth"), w0 = W / U, h0 = H / U;
+  clearTimeout(resize.timer);
+  const paint = () => {
+    const ok = paintTable(cloth, { w: W, h: H, u: U, centre: [w0 / 2, h0 - 54.5], axes: [w0 * .62, 42], lamp: [w0 / 2, h0 * .36], rail: 7.4, emblem: [w0 / 2, h0 * .36, 17] });
+    cloth.hidden = !ok; $("felt").hidden = ok;
+  };
+  cloth.dataset.key ? (resize.timer = setTimeout(paint, 120)) : paint();
+  if (S?.hand) drawHand();
 }
 addEventListener("resize", resize);
+new Image().src = "/blast.webp";                          // ready before the first bomb
 
 /* ------------------------------------------------------------------ start */
 document.documentElement.lang = lang;

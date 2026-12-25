@@ -4,6 +4,7 @@ Players send actions with POST /api/act and receive table state over a
 server-sent event stream at /api/events.
 """
 import gzip
+import hashlib
 import json
 import os
 import re
@@ -23,16 +24,32 @@ STATIC = {
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/art.js": ("art.js", "text/javascript; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
+    "/table.js": ("table.js", "text/javascript; charset=utf-8"),
     "/icon.svg": ("icon.svg", "image/svg+xml"),
+    **{f"/{n}.webp": (n + ".webp", "image/webp") for n in ("faces", "props", "hero", "blast")},
 }
 CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"     # no 0/O, 1/I/L
 TOKEN = re.compile(r"[A-Za-z0-9_-]{16,64}\Z")
 MAX_ROOMS, MAX_STREAMS, MAX_BODY = 300, 500, 4096
 ROOM_TTL = 30 * 60
 
+files = {}                              # path -> (mtime, body, gzipped body, etag)
 rooms = {}
 rooms_lock = threading.Lock()
 streams = threading.BoundedSemaphore(MAX_STREAMS)
+
+
+def static_file(path):
+    """Read a file once, and again only after it changes on disk."""
+    full = os.path.join(HERE, "static", STATIC[path][0])
+    mtime = os.stat(full).st_mtime_ns
+    hit = files.get(path)
+    if not hit or hit[0] != mtime:
+        with open(full, "rb") as f:
+            body = f.read()
+        zipped = None if path.endswith(".webp") else gzip.compress(body, 6)
+        hit = files[path] = (mtime, body, zipped, f'W/"{hashlib.md5(body).hexdigest()}"')
+    return hit[1:]
 
 
 def new_room():
@@ -100,14 +117,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.stream(parse_qs(url.query))
         if url.path not in STATIC:
             return self.reply(404, b"Not found", "text/plain")
-        name, ctype = STATIC[url.path]
-        with open(os.path.join(HERE, "static", name), "rb") as f:
-            body = f.read()
-        extra = [("Vary", "Accept-Encoding")]
-        if "gzip" in self.headers.get("Accept-Encoding", ""):
-            body = gzip.compress(body, 6)
+        body, zipped, tag = static_file(url.path)
+        extra = [("Vary", "Accept-Encoding"), ("ETag", tag)]
+        if self.headers.get("If-None-Match") == tag:
+            return self.reply(304, b"", STATIC[url.path][1], extra)
+        if zipped and "gzip" in self.headers.get("Accept-Encoding", ""):
+            body = zipped
             extra.append(("Content-Encoding", "gzip"))
-        self.reply(200, body, ctype, extra)
+        self.reply(200, body, STATIC[url.path][1], extra)
 
     do_HEAD = do_GET
 
