@@ -32,45 +32,56 @@ async function hero(out) {
   const s = shrink(c, 900, 580); s.style.width = "900px"; document.body.append(s);
   return out ? save(s, out, .86) : null;
 }
-const BLAST = HEAD.replace("float ln(", `float fb4(vec3 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*ns(p);p=p*2.07+3.3;a*=.5;}return s;}
-float ln(`) + `
-uniform float SEED;
-float rad;float den(vec3 p,out float core){float r=length(p*vec3(.9,1.06,.9));
-  vec3 q=p/(.55+rad*.62);float w=fbm(q*1.7+vec3(SEED,-T*.7,SEED*.3));float b=1.-abs(2.*fb4(q*3.3+vec3(2.,-T*1.6,5.)+w*1.2)-1.);
-  float d=rad-r+(w-.5)*1.5*rad*.75+(b-.62)*.62*rad*.7;core=d/max(rad,.05);return d;}
-vec3 heat(float x){x=clamp(x,0.,1.5);return vec3(1.,.16,.015)*smoothstep(.12,.5,x)*1.1+vec3(1.,.42,.05)*smoothstep(.38,.8,x)*2.+vec3(1.,.8,.38)*smoothstep(.72,1.25,x)*4.5;}
-void main(){vec2 uv=(gl_FragCoord.xy-.5*R)/R.y*2.;vec3 ro=vec3(0,0,5.),rd=normalize(vec3(uv*vec2(1.,1.),-2.35));
- rad=1.5*(1.-exp(-5.2*(T+.035)))*(1.-.04*T);float cool=exp(-2.15*T);float fade=1.-smoothstep(.52,1.,T);
- vec3 col=vec3(0);float tr=1.;float jit=h3(vec3(gl_FragCoord.xy,T*91.));float st=.055;float t=2.7+jit*st;
- for(int i=0;i<84;i++){vec3 p=ro+rd*t;p.y-=.22*T;float core;float d=den(p,core);
-  if(d>0.){float dn=smoothstep(0.,.28,d);dn*=mix(1.,smoothstep(.0,.5,fb4(p*2.3+T)-.18+fade*.6),smoothstep(.45,.9,T));
-   float v=fb4(p*(3.1-.5*T)+vec3(SEED,-T*2.2,1.));float vein=1.-smoothstep(.0,.3,abs(v-.47)*2.);
-   float hot=(1.12*exp(-2.5*T)+.2)*(.2+.72*vein+.7*clamp(core,0.,1.));hot*=mix(1.,smoothstep(.75,-.55,p.y/max(rad,.1)-.1),smoothstep(.12,.5,T)*.75);
-   vec3 em=heat(hot)*mix(1.,.0,smoothstep(.5,.85,T));float c2;float sh=clamp(den(p+vec3(-.18,.34,.2),c2)*2.6,0.,1.);
-   vec3 sm=mix(vec3(.085,.066,.058),vec3(.008,.006,.006),sh);sm+=vec3(1.,.3,.05)*.16*exp(-3.*T)*clamp(core*2.,0.,1.);
-   float a=1.-exp(-dn*st*13.*mix(1.,.55,T));col+=tr*a*(sm+em*.62);tr*=1.-a;if(tr<.01)break;}
-  t+=st;if(t>7.4)break;}
- float a=(1.-tr)*fade;vec3 c=col/max(1.-tr,1e-3);c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);c=pow(clamp(c,0.,1.),vec3(1./2.1));o=vec4(c*a,a);}`;
-async function blast(out, F = 384, cols = 6, rows = 4, q = .8) {
-  const G = gpu(F * 2, F * 2), p = program(G.g, BLAST), A = cv(F * cols, F * rows), x = A.getContext("2d"), n = cols * rows;
-  let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  const sparks = [...Array(110)].map(() => { const a = rnd() * 6.283, v = .55 + rnd() * 1.1; return { vx: Math.cos(a) * v, vy: Math.sin(a) * v - .25, life: .3 + rnd() * .6, w: .5 + rnd() * 1.6 }; });
-  for (let i = 0; i < n; i++) {
-    const T = .012 + .988 * Math.pow(i / (n - 1), 1.35);
-    await draw(G, p, { R: [F * 2, F * 2], T, SEED: 4.7 }, 4);
-    const f = shrink(G.c, F, F), ox = (i % cols) * F, oy = Math.floor(i / cols) * F;
-    x.save(); x.beginPath(); x.rect(ox, oy, F, F); x.clip(); x.lineCap = "round";
-    for (const k of sparks) {
-      const at = (t) => { const e = (1 - Math.exp(-3.2 * t)) / 1.55; return [ox + F / 2 + k.vx * e * F * .62, oy + F / 2 + (k.vy * e + .32 * t * t) * F * .62]; };
-      const l = 1 - T / k.life; if (l <= 0 || i === 0) continue;
-      const [a, b] = at(T), [c, d] = at(Math.max(0, T - .035 - .03 * l));
-      const g = x.createLinearGradient(c, d, a, b); g.addColorStop(0, "rgba(255,120,20,0)"); g.addColorStop(1, `rgba(255,${170 + 80 * l | 0},${70 + 140 * l | 0},${Math.min(1, l * 1.6)})`);
-      x.strokeStyle = g; x.lineWidth = k.w * F / 260 * (.5 + l * .7); x.beginPath(); x.moveTo(c, d); x.lineTo(a, b); x.stroke();
-    }
-    x.drawImage(f, ox, oy);
-    x.restore();
+/* A toy explosion: soft clay puffs that burst out, cool from yellow to plum and
+   shrink away. Nothing fades, so it reads as animation and not as film. */
+const BLAST = HEAD + `
+const int N=30;uniform vec4 P[N];uniform float K[N];
+float heatAt;
+float map1(vec3 p){float d=1e3;for(int i=0;i<N;i++){if(P[i].w<.012)continue;float a=length(p-P[i].xyz)-P[i].w;d=smin(d,a,.075);}return d;}
+float hotAt(vec3 p){float s=0.,w=0.;for(int i=0;i<N;i++){if(P[i].w<.012)continue;float a=exp(-9.*max(length(p-P[i].xyz)-P[i].w,-.1));s+=a*K[i];w+=a;}return s/max(w,1e-5);}
+vec3 nr(vec3 p){vec2 e=vec2(.002,-.002);return normalize(e.xyy*map1(p+e.xyy)+e.yyx*map1(p+e.yyx)+e.yxy*map1(p+e.yxy)+e.xxx*map1(p+e.xxx));}
+float ocl(vec3 p,vec3 n){float s=0.,w=1.;for(int i=1;i<6;i++){float h=.07*float(i);s+=(h-map1(p+n*h))*w;w*=.72;}return clamp(1.-1.5*s,0.,1.);}
+vec3 ramp(float x){vec3 a=vec3(.33,.018,.035),b=vec3(.74,.035,.018),c=vec3(1.,.17,.012),d=vec3(1.,.45,.015),e=vec3(1.,.83,.22);
+ vec3 r=mix(a,b,smoothstep(.06,.24,x));r=mix(r,c,smoothstep(.26,.44,x));r=mix(r,d,smoothstep(.50,.66,x));return mix(r,e,smoothstep(.74,.9,x));}
+void main(){vec2 uv=(gl_FragCoord.xy-.5*R)/R.y*2.;vec3 ro=vec3(0,0,9.),rd=normalize(vec3(uv,-3.95));
+ float t=5.2,h=1.;bool hit=false;for(int i=0;i<120;i++){h=map1(ro+rd*t);if(h<.0015){hit=true;break;}t+=h*.85;if(t>13.)break;}
+ if(!hit){o=vec4(0);return;}
+ vec3 p=ro+rd*t,n=nr(p),v=-rd,l=normalize(vec3(-.45,.8,.65));float a=ocl(p,n),nv=max(dot(n,v),0.),hot=hotAt(p);
+ float lit=dot(n,l)*.5+.5;float x=hot+(lit-.6)*.34-(1.-a)*.30;                       /* light and heat share one colour ramp */
+ vec3 c=ramp(x);float glow=smoothstep(.45,1.,hot);
+ vec3 smoke=mix(vec3(.34,.21,.24),vec3(.95,.86,.77),smoothstep(.25,.85,lit*mix(.6,1.,a)));c=mix(smoke,c,smoothstep(.02,.16,hot));
+ c*=mix(.62,1.,smoothstep(.12,.5,nv))*mix(.8,1.06,lit);
+ c+=vec3(1.,.95,.85)*.2*smoothstep(.955,.985,dot(n,normalize(l+v)))*(1.-.4*glow);     /* one round toy highlight */
+ c+=ramp(hot+.12)*pow(1.-nv,2.5)*.16*step(.05,hot);c=pow(clamp(c,0.,1.),vec3(1./2.2));o=vec4(c,1);}`;
+/* Where every puff is at time T (0..1): position, radius and heat. */
+function puffs(T) {
+  const P = [], K = [], out = (t) => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3.2);
+  const pop = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 + 1.9 * Math.pow(t - 1, 3) + .9 * Math.pow(t - 1, 2));     // overshoots, then settles
+  for (let i = 0; i < 30; i++) {
+    const core = i < 2, far = i >= 18, r = (k) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5; return x - Math.floor(x); };
+    const j = far ? (i - 18) >> 1 : i, tail = far && i % 2;                              // flung puffs come in pairs: a head and its tail
+    const q = (k) => { const x = Math.sin(j * 91.7 + k * 173.3) * 43758.5; return x - Math.floor(x); };
+    const a = far ? j * 1.047 + q(1) * .55 + .2 : (i - 2) * 2.39996, ring = far ? 1 : Math.sqrt((i - 1) / 16);
+    const start = core ? 0 : .01 + (1 - ring) * .05 + (far ? 0 : r(3) * .04), t = (T - start) / (1 - start);
+    const reach = core ? 0 : far ? 1.62 + q(4) * .38 : .04 + ring * 1.06 + r(4) * .14, d = reach * out(t * (far ? 1.5 : 2.4) - (tail ? .11 : 0));
+    const size = core ? (i ? .7 : .98) : far ? (tail ? .11 : .2 + q(5) * .08) : .38 + r(5) * .2, end = core ? (i ? .97 : .84) : far ? .55 + q(6) * .3 : .8 + r(6) * .2;
+    const grow = pop(t / .2), shrink = t > end - .34 ? Math.max(0, 1 - Math.pow((t - end + .34) / .36, 1.7)) : 1;
+    const z = core ? (i ? .1 : -.25) : far ? .3 : Math.sqrt(Math.max(0, 1.05 - ring * ring)) * .62 * out(t * 2.4);
+    P.push(Math.cos(a) * d * 1.04, Math.sin(a) * d * .96 + (far ? .5 * t - .85 * t * t : .22 * t * t), z, t > 0 ? size * grow * shrink : 0);
+    K.push(Math.max(0, (core ? 1.2 : 1.06 - r(7) * .14 - ring * .1) - t * (core ? 1.75 : far ? 1.7 : 1.28 + r(8) * .42)));
   }
-  A.style.width = "1080px"; A.style.background = "#1c6154"; document.body.append(A);
+  return { P, K };
+}
+async function blast(out, F = 320, cols = 6, rows = 4, q = .86) {
+  const G = gpu(F * 3, F * 3), p = program(G.g, BLAST), A = cv(F * cols, F * rows), x = A.getContext("2d"), n = cols * rows;
+  for (let i = 0; i < n; i++) {
+    const { P, K } = puffs(.03 + .97 * i / (n - 1)), at = (k) => G.g.getUniformLocation(p, k);
+    G.g.useProgram(p); G.g.uniform4fv(at("P[0]"), P); G.g.uniform1fv(at("K[0]"), K);
+    await draw(G, p, { R: [F * 3, F * 3] }, 3);
+    x.drawImage(shrink(G.c, F, F), (i % cols) * F, Math.floor(i / cols) * F);
+  }
+  G.g.getExtension("WEBGL_lose_context")?.loseContext();
+  A.style.width = "1080px"; A.style.background = "#2c7a68"; document.body.append(A);
   return out ? save(A, out, q) : null;
 }
 async function sheet(out, list, F, cols, q) {
@@ -83,8 +94,8 @@ const FACES = ["egg", "panda", "fox", "tiger", "rabbit", "monkey", "dragon", "ca
 async function all() {
   const r = [];
   r.push(await sheet("faces", FACES.map((k) => [k]), 256, 4, .84));
-  r.push(await sheet("props", [["jester", -.16], ["trophy", -.22], ["clock", 0], ["coin", .35, { T: .25 }]], 256, 4, .86));
+  r.push(await sheet("props", [["jester", -.16], ["trophy", -.22], ["clock", 0], ["coin", .35, { T: .25 }], ["bomb", -.18]], 256, 5, .86));
   r.push(await hero("hero"));
-  r.push(await blast("blast", 320, 6, 4, .74));
+  r.push(await blast("blast"));
   return r;
 }

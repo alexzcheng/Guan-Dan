@@ -67,6 +67,12 @@ const CH = {
       vec3 h=q-vec3(1.02,.5,0);float hd=length(vec2(length(h.xy/vec2(1.,1.15))-.36,h.z))-.065;hd=max(hd,-(q.x-.78));g=min(g,hd);d=U(d,vec2(g,8.));
       {vec3 s=p-vec3(0,.38,.76);s.yz*=rot(-.22);vec2 t=vec2(abs(s.x),s.y);const vec2 k1=vec2(.809017,-.587785),k2=vec2(-.809017,-.587785);t-=2.*max(dot(k1,t),0.)*k1;t-=2.*max(dot(k2,t),0.)*k2;t.x=abs(t.x);t.y-=.3;vec2 ba=.42*vec2(.587785,.809017)-vec2(0,1);float hh=clamp(dot(t,ba)/dot(ba,ba),0.,.3);float sd=length(t-ba*hh)*sign(t.y*ba.x-t.x*ba.y);d=U(d,vec2(smax(sd,abs(s.z)-.08,.05)*.7,5.));}
       d=U(d,vec2(sBox(p-vec3(0,-1.33,0),vec3(.62,.22,.62),.06),1.));d=U(d,vec2(sBox(p-vec3(0,-1.33,.6),vec3(.34,.1,.05),.02),8.));}`, alb: "" },
+  bomb: { cy: .2, zm: 1.55, col: ["#2b3350", "#2b3350", "#fff", "#fff", "#0d0a10", "#ff5a4a", "#fff", "#c9a068", "#e39a22", "#ffffff"], fz: 0,
+    map: `d=U(d,vec2(length(p)-1.,0.));{vec3 c=p-vec3(0,1.,0);float r=length(c.xz);d=U(d,vec2(smax(r-.34,abs(c.y)-.14,.05),8.));
+      float k=smin(sCap(p,vec3(0,1.1,0),vec3(.1,1.36,.04),.075),sCap(p,vec3(.1,1.36,.04),vec3(.4,1.52,.1),.07),.08);d=U(d,vec2(k,7.));}
+     d=U(d,vec2(sEl(q-vec3(.34,.1,.87),vec3(.225,.27,.12)),9.));d=U(d,vec2(sEl(q-vec3(.29,.05,.975),vec3(.115,.145,.05)),4.));
+     {vec3 e=q-vec3(.36,.44,.88);e.xy*=rot(-.42);d=U(d,vec2(sBox(e,vec3(.24,.062,.07),.055),4.));}`,
+    alb: `if(m<.5&&p.z>0.){float s=abs(length((p.xy-vec2(0,-.62))/vec2(1.25,1.))-.2);c=mix(c,vec3(.95,.35,.3),smoothstep(.045,.025,s)*step(-.64,p.y)*step(p.y,-.3));c=mix(c,vec3(.9,.2,.2),.5*smoothstep(.17,.05,length(q.xy-vec2(.64,-.18))));}` },
   coin: { cy: 0, zm: 1.16, col: ["#fff", "#fff", "#fff", "#fff", "#fff", "#fff", "#fff", "#fff", "#e6a236", "#fff"], fz: 0,
     map: `p.yz*=rot(T);{float r=length(p.xy);float e=length(vec2(r-.93,abs(p.z)-.1))-.085;float g=min(smax(r-.95,abs(p.z)-.1,.03),e);
       vec2 t=vec2(abs(p.x),p.y);const vec2 k1=vec2(.809017,-.587785),k2=vec2(-.809017,-.587785);t-=2.*max(dot(k1,t),0.)*k1;t-=2.*max(dot(k2,t),0.)*k2;t.x=abs(t.x);t.y-=.62;vec2 ba=.45*vec2(.587785,.809017)-vec2(0,1);float hh=clamp(dot(t,ba)/dot(ba,ba),0.,.62);float sd=length(t-ba*hh)*sign(t.y*ba.x-t.x*ba.y);g=min(g,smax(sd,abs(p.z)-.17,.06)*.7);d=U(d,vec2(g,8.));}`, alb: "" },
@@ -75,7 +81,7 @@ const CH = {
       vec3 b=q-vec3(.66,1.12,0);b.xy*=rot(-.52);float bl=smax(sEl(b,vec3(.42,.34,.42)),-b.y-.02,.04);d=U(d,vec2(bl,8.));d=U(d,vec2(length(b-vec3(0,.38,0))-.075,8.));
       d=U(d,vec2(sCap(q,vec3(.62,-.86,0),vec3(.86,-1.2,.05),.11),8.));d=U(d,vec2(min(sCap(p,vec3(0,1.05,0),vec3(0,1.45,0),.05),sCap(p,vec3(-.13,1.45,0),vec3(.13,1.45,0),.09)),8.));}`, alb: "" },
 };
-const GLOSS = { egg: .5, dragon: .55, frog: .6, pig: .45, jester: .5, trophy: .8, clock: .75 };
+const GLOSS = { egg: .5, dragon: .55, frog: .6, pig: .45, jester: .5, trophy: .8, clock: .75, bomb: .92 };
 function source(k) {
   const c = CH[k];
   return HEAD + `vec2 map(vec3 p){vec3 q=vec3(abs(p.x),p.yz);vec2 d=vec2(1e3,0.);${c.map}return d;}

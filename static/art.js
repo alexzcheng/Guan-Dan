@@ -23,7 +23,7 @@ function avatarHtml(id) {
   const i = Math.max(0, Object.keys(FACES).indexOf(id)), [a, b] = Object.values(FACES)[i];
   return `<span class="av" style="background-image:url(/faces.webp),radial-gradient(circle at 35% 25%,${a},${b} 85%);background-position:${i % 4 / 3 * 100}% ${(i >> 2) * 50}%,0 0"></span>`;
 }
-const prop = (i, cls = "") => `<i class="prop ${cls}" style="background-position:${i / 3 * 100}% 0"></i>`;      // 0 jester, 1 trophy, 2 clock, 3 coin
+const prop = (i, cls = "") => `<i class="prop ${cls}" style="background-position:${i * 25}% 0"></i>`;      // 0 jester, 1 trophy, 2 clock, 3 coin, 4 bomb
 
 const logoSvg = () => `<svg class="logo" viewBox="0 0 420 190" role="img" aria-label="Guan Dan 掼蛋">
   <g font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-weight="900" text-anchor="middle" transform="skewX(-7) translate(12 0)">

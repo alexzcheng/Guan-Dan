@@ -282,7 +282,7 @@ class Room:
                 del e["left"]           # card counts are only announced at ten
             delay += {"deal": 1.6, "tribute": 1.2, "giveback": .9, "resist": 1.8}.get(kind, 0)
             if kind == "play" and e["type"] in ("bomb", "sf", "jokers"):
-                delay += .7
+                delay += 1.1
             self.push(kind, **e)
         self.game.events = []
         self.arm(delay)

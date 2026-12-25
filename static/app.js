@@ -361,40 +361,50 @@ function spot(el) {
 }
 const deck = () => [$("table").clientWidth / 2, $("table").clientHeight * .34];
 const seatSpot = (p) => { const el = document.querySelector(p ? `.seat.p${p} .face` : "#mid .seat .face"); return el ? spot(el) : deck(); };
-const THROW = "cubic-bezier(.16, .8, .3, 1)";
-/* Throw a card from a point to where it now lies. `at` is its own translate. */
-function fly(el, from, { at = [0, 0], delay = 0, ms = 380, turn = 0, size = 1, high = 3 } = {}) {
-  const [x, y] = spot(el);
-  el.animate([{ translate: `${at[0] + from[0] - x}px ${at[1] + from[1] - y}px`, rotate: turn + "deg", scale: String(size), boxShadow: `0 ${U * high}px ${U * high * 1.2}px rgba(0, 0, 0, .3)` }],
-    { duration: ms, delay, easing: THROW, fill: "backwards" });
+/* A hand moving a card: a soft start, then a long settle. */
+const GLIDE = "cubic-bezier(.32, .06, .18, 1)";
+/* Move elements from where they were to where they now lie. Each job is
+   { el, from: [x, y], size, turn, at, delay }. Every position is read before
+   anything moves, so the browser lays the page out once. */
+function glide(jobs, ms) {
+  const rest = jobs.map((j) => spot(j.el));
+  jobs.forEach(({ el, from, size = 1, turn = 0, at: [ax, ay] = [0, 0], delay = 0, fade }, i) => {
+    const [x, y] = rest[i], first = { offset: 0, translate: `${ax + from[0] - x}px ${ay + from[1] - y}px`, rotate: turn + "deg", scale: String(size) };
+    el.animate([first, { offset: 1, translate: `${ax}px ${ay}px`, rotate: el.style.rotate || "0deg", scale: "1" }], { duration: ms, delay, easing: GLIDE, fill: "backwards" });
+    if (fade) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 110, delay, fill: "backwards" });
+  });
 }
 /* A loose card that travels between two points and disappears. */
-function send(html, from, to, { delay = 0, ms = 420, turn = 0, size = 1 } = {}) {
+function send(html, from, to, { delay = 0, ms = 460, turn = 0, size = 1, end = size } = {}) {
   const d = document.createElement("div");
   d.innerHTML = html;
   const n = d.firstChild;
   n.classList.add("loose");
   $("fx").append(n);
   const w = n.offsetWidth / 2, h = n.offsetHeight / 2, at = ([x, y]) => `${x - w}px ${y - h}px`;
-  n.animate([{ translate: at(from), rotate: "0deg", scale: String(size) }, { translate: at(to), rotate: turn + "deg", scale: String(size), opacity: 1, offset: .92 }, { translate: at(to), rotate: turn + "deg", scale: String(size * .8), opacity: 0 }],
-    { duration: ms, delay, easing: "cubic-bezier(.3, .6, .3, 1)", fill: "both" });
+  n.animate([{ translate: at(from), rotate: "0deg", scale: String(size) }, { translate: at(to), rotate: turn + "deg", scale: String(end) }], { duration: ms, delay, easing: GLIDE, fill: "both" });
+  n.animate([{ opacity: 0 }, { opacity: 1, offset: .08 }, { opacity: 1, offset: .8 }, { opacity: 0 }], { duration: ms, delay, fill: "both" });
   setTimeout(() => n.remove(), delay + ms + 40);       // a timer, so a paused screen leaves nothing behind
 }
 const BACK = '<div class="card"><i class="back"></i></div>';
 function dealOut() {
-  const from = deck(), step = 34, cards = [...document.querySelectorAll("#hand .card")];
+  const from = deck(), step = 30, fly = 440, cards = [...document.querySelectorAll("#hand .card")];
   const pile = document.createElement("div");
   pile.className = "pile"; pile.innerHTML = BACK.repeat(6);
   $("fx").append(pile);
-  pile.animate([{ opacity: 0, scale: ".8" }, { opacity: 1, scale: "1", offset: .08 }, { opacity: 1, offset: .9 }, { opacity: 0 }], { duration: step * 27 + 260, fill: "both" });
+  pile.animate([{ opacity: 0, scale: ".9" }, { opacity: 1, scale: "1", offset: .1 }, { opacity: 1, offset: .88 }, { opacity: 0 }], { duration: step * 27 + 260, fill: "both" });
   setTimeout(() => pile.remove(), step * 27 + 300);
-  cards.forEach((x, i) => {
-    const back = document.createElement("i"), [ax, ay = 0] = x.style.translate.split(" ").map(parseFloat), at = [ax, ay], land = 160 + i * step + 380;
-    back.className = "back"; x.append(back);
-    fly(x, from, { at, delay: 160 + i * step, ms: 400, turn: -50 + (i * 37) % 60, size: .72, high: 5 });
-    setTimeout(() => { x.animate([{ scale: "1 1" }, { scale: ".02 1" }, { scale: "1 1" }], { duration: 230 }); setTimeout(() => back.remove(), 115); }, land);
+  glide(cards.map((el, i) => {
+    const [ax, ay = 0] = el.style.translate.split(" ").map(parseFloat);
+    return { el, from, at: [ax, ay], delay: 120 + i * step, size: .7, turn: (i % 5 - 2) * 4 };
+  }), fly);
+  cards.forEach((el, i) => {                             // face down until it lands, then turned over
+    const back = document.createElement("i"), land = 120 + i * step + fly - 60;
+    back.className = "back"; el.append(back);
+    setTimeout(() => el.animate([{ scale: "1 1", easing: "ease-in" }, { scale: ".02 1", offset: .5, easing: "ease-out" }, { scale: "1 1" }], { duration: 260 }), land);
+    setTimeout(() => back.remove(), land + 130);
   });
-  for (let p = 1; p < 4; p++) for (let i = 0; i < 9; i++) send(BACK, from, seatSpot(p), { delay: 170 + (i * 3 + p) * step, turn: 90 + (i * 53) % 90, size: .8 });
+  for (let p = 1; p < 4; p++) for (let i = 0; i < 9; i++) send(BACK, from, seatSpot(p), { delay: 120 + (i * 3 + p) * step, turn: (p === 2 ? 0 : 90) + (i % 3 - 1) * 6, size: .8, end: .5 });
 }
 
 const playKey = {}, CLOCK = `<span class="clock">${prop(2)}<b></b></span>`;
@@ -411,19 +421,20 @@ function drawPlays() {
     if (moving && el.querySelector(".card")) {           // the old trick slides away
       const g = el.cloneNode(true);
       $("plays").append(g);
-      g.animate([{ opacity: 1 }, { opacity: 0, scale: ".9" }], { duration: 240, fill: "forwards" });
+      g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: "ease-out", fill: "forwards" });
       setTimeout(() => g.remove(), 260);
     }
     el.innerHTML = !key ? "" : wait ? (clock ? CLOCK : '<span class="dots"><i></i><i></i><i></i></span>') : x === "pass" ? `<span class="passed">${t("passed")}</span>` : x.cards.map((c) => cardHtml(c, x.wild[c])).join("");
     el.classList.toggle("many", el.children.length > 6);
-    [...el.children].forEach((n, i) => {
-      if (!n.matches(".card")) return n.classList.add("in");
-      const c = x.cards[i];
-      n.style.rotate = ((c * 37 + S.hand_no * 11) % 9 - 4) * .6 + "deg";
-      if (!moving) return;
-      const mine = p === 0 && document.querySelector(`#hand [data-c="${c}"]`);
-      fly(n, mine ? spot(mine) : seatSpot(p), { delay: i * 22, ms: 360, turn: p === 0 ? 0 : (p === 2 ? 60 : p === 1 ? 110 : -110) + i * 7, size: mine ? 1.25 : .7, high: 6 });
-    });
+    if (!key || wait || x === "pass") { el.firstChild?.classList.add("in"); continue; }
+    const cards = [...el.children], mine = p === 0 ? x.cards.map((c) => document.querySelector(`#hand [data-c="${c}"]`)) : [];
+    cards.forEach((n, i) => { n.style.rotate = ((x.cards[i] * 37 + S.hand_no * 11) % 9 - 4) * .3 + "deg"; });
+    if (!moving) continue;
+    // Mine leave their places in the hand together and close up on the way. Others
+    // come out of the player's hand as one packet that fans open as it lands.
+    const out = p ? seatSpot(p) : null, grow = mine[0] ? mine[0].offsetWidth / cards[0].offsetWidth : 1;
+    glide(cards.map((n, i) => (mine[i] ? { el: n, from: spot(mine[i]), size: grow, delay: Math.min(i, 7) * 8 }
+      : { el: n, from: out || seatSpot(0), size: .55, turn: (i - (cards.length - 1) / 2) * 3, delay: Math.min(i, 7) * 10, fade: true })), mine[0] ? 420 : 460);
   }
 }
 function drawCentre() {
@@ -442,13 +453,13 @@ function drawMid() {
   if (mine && me.auto && !me.place) acts = `<span class="say">${t("auto")}</span>${b("back", "gold", t("back"))}`;
   else if (S.phase === "tribute" && S.returns?.length) acts = clock + b("giveback", "gold", t("giveback"), selected.size !== 1);
   else if (myTurn && !S.can) acts = `${clock}<span class="say">${t("cant")}</span>${b("pass", "gold", t("pass"))}`;
-  else if (myTurn) acts = `${S.lead ? "" : b("pass", "green", t("pass"))}${clock}${b("hint", "blue", t("hint"))}${b("play", "gold", t("play"), !selected.size)}`;
+  else if (myTurn) acts = `${S.lead ? "" : b("pass", "dark", t("pass"))}${clock}${b("hint", "blue", t("hint"))}${b("play", "gold", t("play"), !selected.size)}`;
   else if (S.result && !$("modal").dataset.kind) acts = b("result", "gold", t(S.result.won ? "again" : "next"));
   put("acts", acts);
   const canSort = mine && S.hand.length > 1 && !S.result;
   const pill = (a, icon, text, off, cls = "") => `<button class="pill ${cls}" data-a="${a}" ${off ? "disabled" : ""}>${icon}<span>${text}</span></button>`;
   const sort = canSort ? pill("flush", ICON.flush, t("sf")) + pill("reset", ICON.reset, t("reset"), !stacks.length) + pill("group", ICON.bolt, t(selected.size ? "group" : "arrange"), false, "main") : "";
-  if (put("mid", `${seatHtml(base())}<div class="sort">${sort}${pill("chat", ICON.chat, t("chat"), false, "talk")}</div>`)) bubbles.forEach(drawBubble);
+  if (put("mid", `${seatHtml(base())}<div class="sort">${sort}${pill("chat", ICON.chat, t("chat"), false)}</div>`)) bubbles.forEach(drawBubble);
   tickClock();
 }
 
@@ -519,6 +530,8 @@ function drawHand() {
         if (!g) { g = document.createElement("span"); x.append(g); }
         g.className = "tag" + (col.tag ? "" : " hot") + (lang === "en" && tag.length > 6 ? " long" : ""); g.textContent = tag;
       }
+      const was = parseFloat(x.style.getPropertyValue("--cw"));
+      if (moving && was && Math.abs(was - cw) > .5) x.animate([{ scale: String(was / cw), transformOrigin: "0 0" }, { scale: "1", transformOrigin: "0 0" }], { duration: 420, easing: GLIDE });
       x.style.setProperty("--cw", cw + "px");
       x.style.zIndex = ++z;
       x.style.translate = `${x0 + i * step}px ${bottom - dy * (col.cards.length - 1 - j)}px`;
@@ -699,11 +712,38 @@ function drawBubble(text, seat) {
   b.className = "bubble"; b.textContent = text;
   el.append(b);
 }
-const burst = (word) => flash(`<div class="boom"><i class="flare"></i><i class="ring"></i><i class="blast"></i><b data-w="${word}">${word}</b></div>`, 1500);
+/* A cartoon bomb: lobbed from the player's seat, it bounces, swells and pops. */
+const LOB = 620;
+function bombs(seat, word) {
+  const boom = () => {
+    flash(`<div class="boom"><i class="star"></i><i class="star two"></i><i class="ring"></i><i class="blast"></i><b>${[...word].map((c, i) => `<span data-w="${c}" style="--i:${i}">${c === " " ? "&nbsp;" : c}</span>`).join("")}</b></div>`, 1700);
+    sfx("bomb");
+    if (still.matches) return;
+    $("table").classList.add("shake"); setTimeout(() => $("table").classList.remove("shake"), 420);
+  };
+  if (still.matches || document.hidden) return boom();
+  const [x0, y0] = seatSpot(pos(seat)), x1 = $("table").clientWidth / 2, y1 = $("table").clientHeight * .44, up = Math.min(y0, y1) - U * 16, half = LOB * .74;
+  const d = document.createElement("div");
+  d.className = "lob"; d.innerHTML = `<i class="shade"></i><div>${prop(4)}<i class="spark"></i></div>`;
+  $("fx").append(d);
+  const ball = d.lastChild, shade = d.firstChild, by = (n, k, ms, delay = 0, easing = "linear") => n.animate(k, { duration: ms, delay, easing, fill: "both" });
+  by(d, [{ translate: `${x0}px 0` }, { translate: `${x1}px 0` }], half);
+  // Height: up slowing down, down speeding up, then one small hop and a swell.
+  ball.animate([
+    { translate: `0 ${y0}px`, scale: ".35", rotate: x0 > x1 ? "200deg" : "-200deg", easing: "cubic-bezier(.2, .7, .5, 1)" },
+    { translate: `0 ${up}px`, scale: ".95", offset: .34, easing: "cubic-bezier(.5, 0, .85, .4)" },
+    { translate: `0 ${y1}px`, scale: "1 1", rotate: "0deg", offset: .72, easing: "ease-out" },
+    { translate: `0 ${y1 + U}px`, scale: "1.28 .74", rotate: "0deg", offset: .79, easing: "ease-out" },
+    { translate: `0 ${y1 - U * 2.5}px`, scale: ".9 1.14", rotate: "0deg", offset: .89, easing: "ease-in" },
+    { translate: `0 ${y1}px`, scale: "1.42", rotate: "0deg" }], { duration: LOB, fill: "both" });
+  by(shade, [{ translate: `0 ${y1}px`, opacity: 0, scale: ".3" }, { translate: `0 ${y1}px`, opacity: 1, scale: "1" }], half, 0, "ease-in");
+  sfx("lob");
+  setTimeout(() => { d.remove(); boom(); }, LOB);
+}
 function riches() {                 // a won match rains coins, in front of the result
   const d = document.createElement("div");
   d.className = "riches";
-  d.innerHTML = [...Array(28)].map((_, i) => `<i class="prop" style="background-position:100% 0;left:${(i * 37) % 97}%;width:${5 + (i * 7) % 6}vmin;animation-delay:${(i * 113) % 1500}ms"></i>`).join("");
+  d.innerHTML = [...Array(28)].map((_, i) => `<i class="prop" style="background-position:75% 0;left:${(i * 37) % 97}%;width:${5 + (i * 7) % 6}vmin;animation-delay:${(i * 113) % 1500}ms"></i>`).join("");
   document.body.append(d);
   setTimeout(() => d.remove(), 4200);
 }
@@ -718,11 +758,8 @@ const note = (s) => flash(`<div class="note">${s}</div>`, 1900);
 function effect(e) {
   if (e.kind === "play") {
     const big = { bomb: "bomb", sf: "sfx", jokers: "jokers" }[e.type];
-    if (big) setTimeout(() => {
-      burst(t(big)); sfx("bomb");
-      $("table").classList.add("shake"); setTimeout(() => $("table").classList.remove("shake"), 500);
-    }, still.matches ? 0 : 260);
-    else sfx("play");
+    sfx("play");
+    if (big) bombs(e.seat, t(big));
   }
   if (e.kind === "pass") sfx("pass");
   if (e.kind === "finish") { note(`${who(e.seat)}: ${TEXT[lang].places[e.place - 1]}`); sfx("finish"); }
@@ -731,7 +768,7 @@ function effect(e) {
   if (e.kind === "resist") note(t("resist"));
   if (e.kind === "takeover") note(t("takeover", { a: who(e.seat) }));
   if (e.kind === "deal") sfx("deal");
-  if ((e.kind === "tribute" || e.kind === "giveback") && !still.matches) { send(cardHtml(e.card), seatSpot(pos(e.from)), seatSpot(pos(e.to)), { ms: 900, turn: 360, size: 1.2 }); sfx("play"); }
+  if ((e.kind === "tribute" || e.kind === "giveback") && !still.matches) { send(cardHtml(e.card), seatSpot(pos(e.from)), seatSpot(pos(e.to)), { ms: 950, size: 1, end: 1 }); sfx("play"); }
   if (e.kind === "handover" && e.won && (S.you == null || ours(e.team)) && !still.matches) setTimeout(riches, 900);
   if (e.kind === "chat") {
     const text = e.text ?? TEXT[lang].phrases[e.phrase];
@@ -762,6 +799,7 @@ function sfx(kind) {
       s.connect(f).connect(g).connect(audio.destination); s.start(at + d);
     };
     ({
+      lob: () => { tone(980, 0, .5, .05, "sine", 260); tone(150, .45, .1, .2, "triangle", 90); },
       tap: () => noise(0, .03, .15, 3000), play: () => noise(0, .09, .4, 2200), pass: () => tone(260, 0, .12, .06, "sine", 190),
       deal: () => { for (let i = 0; i < 27; i++) noise(.16 + i * .034, .035, .13, 2400 + (i * 317) % 900); }, turn: () => { tone(660, 0, .14); tone(880, .11, .2); },
       bomb: () => { noise(0, .7, .9, 700); tone(130, 0, .5, .4, "triangle", 38); }, finish: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .09, .22)),
